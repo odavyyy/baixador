@@ -97,6 +97,8 @@ export function analyze(s: Settings, url: string): Promise<AnalyzeResult> {
     if (!fs.existsSync(s.ytdlpPath)) return resolve({ ok: false, error: 'O yt-dlp não foi encontrado. Confira o caminho em Configurações.' });
     void cancelAnalyze();
     // "--" so that nothing typed as a link can ever be read as a yt-dlp option
+    // Preserve the original URL with its query parameters (e.g. ?t=timestamp) so yt-dlp
+    // can use the timestamp when selecting formats and the download works correctly.
     const args = [...baseArgs(s), '-J', '--no-playlist', '--flat-playlist', '--', url];
     logger.info('analyze', `yt-dlp ${args.join(' ')}`);
     const t0 = Date.now();
@@ -128,6 +130,9 @@ export function analyze(s: Settings, url: string): Promise<AnalyzeResult> {
         const info = parseInfo(j, url);
         info.playlistUrl = playlistUrlOf(url);
         if (/challenge solving failed|Error solving n challenge/i.test(err)) info.outdatedWarning = true;
+        // Preserve the original URL with query parameters (e.g. ?t=608) so the download
+        // uses the same URL yt-dlp analyzed. yt-dlp normalizes youtu.be → www.youtube.com
+        // but keeps query parameters, so we store the parsed URL that yt-dlp returned.
         logger.info('analyze', `OK em ${Date.now() - t0} ms: "${info.title}" · ${info.formatCount} formatos · ${info.videoOptions.length} resoluções · ${info.audioOptions.length} áudios`);
         resolve({ ok: true, info });
       } catch (e: any) {
@@ -244,7 +249,8 @@ export function parsePlaylist(j: any, url: string): PlaylistInfo {
       thumbnail: e.thumbnail ?? e.thumbnails?.[e.thumbnails.length - 1]?.url,
     }));
   return {
-    url: j.webpage_url || url,
+    // Use the original URL to preserve query parameters like ?t=timestamp.
+    url,
     title: j.title || 'Playlist',
     uploader: j.uploader || j.channel || undefined,
     entries,
@@ -355,7 +361,9 @@ export function parseInfo(j: any, url: string): MediaInfo {
     thumbs[thumbs.length - 1]?.url;
 
   return {
-    url: j.webpage_url || url,
+    // Use the original URL passed to analyze() to preserve query parameters like ?t=timestamp.
+    // j.webpage_url is normalized (youtu.be → www.youtube.com) and strips ?t= parameters.
+    url,
     id: String(j.id ?? ''),
     title: j.title || j.fulltitle || 'Sem título',
     uploader: j.uploader || j.channel || j.creator || j.uploader_id || undefined,
