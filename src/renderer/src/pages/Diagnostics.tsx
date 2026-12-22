@@ -39,11 +39,11 @@ export function DiagnosticsPage() {
   };
 
   const Tool = ({ name, t }: { name: string; t?: ToolStatus['ytdlp'] }) => (
-    <Card className="flex-1 p-4">
+    <Card className="min-w-0 flex-1 p-4">
       <div className="flex items-center gap-2">
         {!t ? <Loader2 size={16} className="animate-spin text-muted" /> : t.ok ? <CheckCircle2 size={16} className="text-ok" /> : <XCircle size={16} className="text-bad" />}
         <span className="text-[14px] font-medium">{name}</span>
-        {t?.ok && <span className="ml-auto text-[12.5px] tabular-nums text-muted">{t.version}</span>}
+        {t?.ok && <span className="ml-auto min-w-0 truncate text-[12.5px] tabular-nums text-muted" title={t.version}>{t.version}</span>}
       </div>
       <div className="selectable mt-1.5 truncate text-[12px] text-faint" title={t?.path}>{t?.path}</div>
       {t && !t.ok && <div className="mt-1 text-[12.5px] text-bad">{t.error}</div>}
@@ -65,10 +65,11 @@ export function DiagnosticsPage() {
       <div className="mb-6 flex gap-3">
         <Tool name="yt-dlp" t={tools?.ytdlp} />
         <Tool name="FFmpeg" t={tools?.ffmpeg} />
+        <Tool name="Deno" t={tools?.deno} />
       </div>
 
       <div className="mb-2.5 flex items-center gap-3">
-        <h2 className="text-[12px] font-medium uppercase tracking-wider text-faint">Registro técnico</h2>
+        <h2 className="text-[13px] font-medium text-muted">Registro técnico</h2>
         <div className="flex-1" />
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filtrar…" className="h-8 w-48 rounded-lg border border-line/70 bg-elev/60 px-3 text-[12.5px] outline-none focus:border-accent/60" />
         <Segmented size="sm" value={level} onChange={setLevel} options={[{ value: 'all', label: 'Tudo' }, { value: 'warn', label: 'Avisos' }, { value: 'error', label: 'Erros' }]} />

@@ -73,4 +73,5 @@ export const defaultSettings: Settings = {
   embedMetadata: true,
   cookiesFromBrowser: 'none',
   useGpu: false,
+  speedLimit: 0,
 };

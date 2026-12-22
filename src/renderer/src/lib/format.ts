@@ -15,8 +15,10 @@ export function duration(sec?: number): string {
 export function eta(sec?: number): string {
   if (sec === undefined || sec === null || !isFinite(sec)) return '';
   if (sec < 60) return `${Math.max(1, Math.round(sec))} s restantes`;
-  if (sec < 3600) return `${Math.round(sec / 60)} min restantes`;
-  return `${Math.floor(sec / 3600)} h ${Math.round((sec % 3600) / 60)} min restantes`;
+  const min = Math.round(sec / 60);
+  if (min < 60) return `${min} min restantes`;
+  const h = Math.floor(min / 60);
+  return min % 60 ? `${h} h ${min % 60} min restantes` : `${h} h ${h === 1 ? 'restante' : 'restantes'}`;
 }
 export function date(t: number): string {
   const d = new Date(t);

@@ -2,10 +2,11 @@ import { app, BrowserWindow, clipboard, dialog, ipcMain, nativeTheme, net, Notif
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import type { HistoryItem, Settings } from '../shared/types';
+import type { HistoryItem, Settings, ToolName } from '../shared/types';
 import { dataDir, defaultDownloadDir, defaultSettings, JsonFile } from './store';
 import { logger } from './logger';
-import { analyze, analyzeBatch, autoDetect, cancelAnalyze, cancelBatch, checkTools, updateYtdlp } from './ytdlp';
+import { analyze, analyzeBatch, autoDetect, cancelAnalyze, cancelBatch, checkTools, toolsDir, updateYtdlp } from './ytdlp';
+import { ToolInstaller } from './install';
 import { DownloadManager } from './downloads';
 import { Converter, detectHardware, probeFile } from './convert';
 import { Updater } from './updater';
@@ -16,14 +17,17 @@ app.setAppUserModelId('local.baixador.app');
 if (process.env.BAIXADOR_DATA_DIR) app.setPath('userData', process.env.BAIXADOR_DATA_DIR);
 protocol.registerSchemesAsPrivileged([{ scheme: 'thumb', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
 
-if (!app.requestSingleInstanceLock()) app.quit();
+// exit, not quit: a second copy must never get as far as opening (and rewriting) the data files
+if (!app.requestSingleInstanceLock()) app.exit(0);
 
 let win: BrowserWindow | null = null;
+let sessionEnding = false;
 let settings: JsonFile<Settings>;
 let history: JsonFile<HistoryItem[]>;
 let manager: DownloadManager;
 let converter: Converter;
 let updater: Updater;
+let installer: ToolInstaller;
 
 /** The same files make both distributions; only the installer leaves an uninstaller next to the exe. */
 function installKind(): InstallKind {
@@ -46,7 +50,7 @@ const send = (ch: string, ...args: unknown[]) => { if (win && !win.isDestroyed()
 async function cacheThumb(id: string, url?: string): Promise<string | undefined> {
   if (!url) return undefined;
   try {
-    const res = await net.fetch(url);
+    const res = await net.fetch(url, { signal: AbortSignal.timeout(20_000) });
     if (!res.ok) return undefined;
     const buf = Buffer.from(await res.arrayBuffer());
     fs.mkdirSync(thumbsDir(), { recursive: true });
@@ -57,6 +61,13 @@ async function cacheThumb(id: string, url?: string): Promise<string | undefined>
     logger.warn('thumb', `Capa não salva: ${e.message}`);
     return undefined;
   }
+}
+
+/** Progress on the taskbar button: the downloads, or the conversion when there are none. */
+function showTaskbarProgress() {
+  if (!win || win.isDestroyed()) return;
+  const downloads = manager?.overallProgress() ?? -1;
+  win.setProgressBar(downloads >= 0 ? downloads : converter?.running ? converter.state.progress / 100 : -1);
 }
 
 function notify(title: string, body: string, onClick?: () => void) {
@@ -83,6 +94,14 @@ function createWindow() {
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false },
   });
   win.once('ready-to-show', () => win?.show());
+  win.on('close', (e) => {
+    const busy = converter.running ? 'A conversão em andamento será cancelada.' : manager.activeCount() ? 'Os downloads em andamento serão pausados. Você continua de onde pararam quando abrir o app de novo.' : '';
+    if (!busy || quitting || sessionEnding) return;
+    const answer = dialog.showMessageBoxSync(win!, { type: 'question', title: 'Baixador', message: 'Fechar o Baixador agora?', detail: busy, buttons: ['Fechar', 'Continuar aberto'], defaultId: 1, cancelId: 1, noLink: true });
+    if (answer === 1) e.preventDefault();
+  });
+  // Windows is shutting down: don't hold it with a question
+  win.on('query-session-end', () => { sessionEnding = true; });
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:/.test(url)) shell.openExternal(url);
     return { action: 'deny' };
@@ -134,7 +153,12 @@ function registerIpc() {
     if (Object.keys(patch).length) settings.set({ ...settings.value, ...patch });
     return settings.value;
   });
-  h('tools:update', () => updateYtdlp(settings.value));
+  h('tools:update', () => (manager.activeCount() ? { ok: false, output: 'Há downloads em andamento. Pause ou aguarde antes de atualizar o yt-dlp.' } : updateYtdlp(settings.value)));
+  h('tools:install', (_e, tools: ToolName[]) => installer.install(tools, (tool, exe) => {
+    if (tool === 'ytdlp') settings.set({ ...settings.value, ytdlpPath: exe });
+    if (tool === 'ffmpeg') settings.set({ ...settings.value, ffmpegPath: exe });
+  }));
+  h('tools:cancelInstall', () => installer.cancel());
 
   h('analyze', async (_e, url: string) => { await cancelBatch(); return analyze(settings.value, url.trim()); });
   h('analyze:cancel', async () => { await Promise.all([cancelAnalyze(), cancelBatch()]); });
@@ -149,6 +173,9 @@ function registerIpc() {
   h('jobs:retry', (_e, id: string) => manager.retry(id));
   h('jobs:remove', (_e, id: string) => manager.remove(id));
   h('jobs:clear', () => manager.clearFinished());
+  h('jobs:pauseAll', () => manager.pauseAll());
+  h('jobs:resumeAll', () => manager.resumeAll());
+  h('jobs:prioritize', (_e, id: string) => manager.prioritize(id));
 
   h('convert:pick', async () => {
     const r = await dialog.showOpenDialog(win!, { title: 'Escolher vídeo', properties: ['openFile'], filters: [{ name: 'Vídeos e áudios', extensions: ['mp4', 'mkv', 'mov', 'webm', 'avi', 'm4v', 'wmv', 'flv', 'ts', 'mts', '3gp', 'gif', 'mp3', 'm4a', 'wav', 'opus', 'ogg', 'flac'] }, { name: 'Todos os arquivos', extensions: ['*'] }] });
@@ -210,6 +237,7 @@ function registerIpc() {
   h('shell:openFile', (_e, p: string) => {
     const known = [...history.value.map((i) => i.filePath), ...manager.list().map((j) => j.filePath), converter.state.output];
     if (!known.includes(p)) return 'Arquivo desconhecido.';
+    if (!fs.existsSync(p)) return 'O arquivo não está mais nesse lugar. Ele pode ter sido movido, renomeado ou apagado.';
     return shell.openPath(p);
   });
   h('shell:showInFolder', (_e, p: string) => shell.showItemInFolder(p));
@@ -253,7 +281,10 @@ app.whenReady().then(() => {
 
   manager = new DownloadManager({
     settings: () => settings.value,
-    onChange: (jobs) => send('jobs:update', jobs),
+    onChange: (jobs) => {
+      send('jobs:update', jobs);
+      showTaskbarProgress();
+    },
     onFinished: (job) => {
       if (job.batchId) {
         // One notification (and one folder window) for the whole playlist.
@@ -273,20 +304,27 @@ app.whenReady().then(() => {
       }
     },
     addHistory: async (item, thumbUrl) => {
-      item.thumbnail = await cacheThumb(item.id, thumbUrl);
+      // saved before the cover arrives: a slow image server must not cost the record
       history.set([item, ...history.value.filter((i) => i.id !== item.id)]);
+      send('history:update', history.value);
+      const thumbnail = await cacheThumb(item.id, thumbUrl);
+      if (!thumbnail || !history.value.some((i) => i.id === item.id)) return;
+      history.set(history.value.map((i) => (i.id === item.id ? { ...i, thumbnail } : i)));
       send('history:update', history.value);
     },
   });
 
   converter = new Converter(
     () => settings.value,
-    (state) => send('convert:update', state),
+    (state) => { send('convert:update', state); showTaskbarProgress(); },
     (state) => {
       if (state.status === 'done') notify('Conversão concluída', path.basename(state.output!), () => shell.showItemInFolder(state.output!));
-      else if (state.status === 'error') notify('A conversão falhou', state.error ?? '', () => send('navigate', 'converter'));
+      showTaskbarProgress();
+      if (state.status === 'error') notify('A conversão falhou', state.error ?? '', () => send('navigate', 'converter'));
     },
   );
+
+  installer = new ToolInstaller(toolsDir(), (state) => send('tools:installing', state));
 
   updater = new Updater({
     version: app.getVersion(),
@@ -312,6 +350,6 @@ app.on('before-quit', async (e) => {
   if (quitting) return;
   e.preventDefault();
   quitting = true;
-  try { await converter?.cancel(); await manager?.shutdown(); settings?.saveNow(); history?.saveNow(); } finally { app.quit(); }
+  try { installer?.cancel(); await converter?.cancel(); await manager?.shutdown(); settings?.saveNow(); history?.saveNow(); } finally { app.quit(); }
 });
 app.on('window-all-closed', () => app.quit());

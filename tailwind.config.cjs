@@ -6,7 +6,7 @@ module.exports = {
       colors: {
         bg: v('bg'), panel: v('panel'), card: v('card'), elev: v('elev'), line: v('line'),
         fg: v('fg'), muted: v('muted'), faint: v('faint'),
-        accent: v('accent'), ok: v('ok'), warn: v('warn'), bad: v('bad'),
+        accent: v('accent'), fill: v('fill'), ok: v('ok'), warn: v('warn'), bad: v('bad'),
       },
       fontFamily: { sans: ['"Inter Variable"', '"Segoe UI Variable"', '"Segoe UI"', 'sans-serif'] },
       borderRadius: { xl: '12px', lg: '9px' },

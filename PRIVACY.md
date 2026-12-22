@@ -1,6 +1,6 @@
 # Política de Privacidade do Baixador
 
-Última atualização: 28 de novembro de 2026 (versão 1.4.0)
+Última atualização: 22 de dezembro de 2026 (versão 1.5.0)
 
 O Baixador é um programa que roda no seu computador. Ele **não tem servidor próprio, conta, cadastro,
 anúncios, telemetria nem relatórios de erro automáticos**. O mantenedor do projeto não recebe, não vê e não
@@ -21,6 +21,7 @@ Tudo fica na pasta `%APPDATA%\Baixador`:
 | `history.json` e pasta `thumbs`: título, link, canal, caminho do arquivo, data e capa de cada download | Tela Histórico |
 | `jobs.json`: lista de downloads (links, títulos, caminhos e mensagens de erro) | Tela Downloads, inclusive depois de fechar o app |
 | Pasta `logs`: registro técnico com links, comandos e caminhos de arquivos (que podem incluir o seu nome de usuário do Windows) | Diagnosticar problemas. Registros com mais de **14 dias** são apagados |
+| Pasta `bin`: yt-dlp, FFmpeg e Deno, só se você usar o botão **Instalar** | Baixar e converter |
 | Dados internos do Electron/Chromium (cache, armazenamento local) | Funcionamento da interface e cache das capas |
 
 Nas conversões, os vídeos são lidos e gravados apenas no seu computador. Durante a conversão podem ser
@@ -38,6 +39,7 @@ Configurações.
 | Analisar um link ou uma lista de links, ou baixar | O site do link, por meio do **yt-dlp** instalado no seu computador |
 | Analisar um link, uma lista de links ou uma playlist, ou baixar | O servidor de imagens do site, para carregar e salvar as capas. Depois de fechar o app, a lista de downloads e o histórico usam só as cópias salvas |
 | **Atualizar app**, **Atualizar agora** ou **Só verificar** (botões em Configurações) | **GitHub** (`api.github.com`, `github.com` e `*.githubusercontent.com`) |
+| **Instalar** (aviso de programas ausentes) | **GitHub** (`github.com` e `*.githubusercontent.com`), nas páginas oficiais do yt-dlp, do FFmpeg e do Deno |
 | **Atualizar yt-dlp** (Diagnóstico) | Os servidores usados pelo comando `yt-dlp -U` |
 | Abrir um link do projeto | Seu navegador |
 
@@ -50,7 +52,10 @@ técnicos do pedido. Esses serviços têm políticas próprias, que o Baixador n
 navegador** vem desligada. Se você a ligar, o yt-dlp lê os cookies do navegador escolhido e os usa para
 acessar o site do link, como se fosse você. Ligue apenas se precisar.
 
-O yt-dlp e o FFmpeg são programas separados, instalados por você.
+O yt-dlp, o FFmpeg e o Deno são programas separados, instalados por você ou pelo botão **Instalar**.
+
+Enquanto um download não termina, os arquivos parciais ficam em uma pasta oculta `.baixador-tmp` dentro da pasta de
+destino. Ela é apagada quando o download termina, é cancelado ou é removido da lista.
 
 ## Seus controles
 

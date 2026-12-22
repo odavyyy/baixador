@@ -44,7 +44,7 @@ async function scenario(name: string, input: string, s: ConvertSettings, pref: E
   const before = fs.statSync(source);
   const r = await convert(input, s, pref, name.slice(0, 40));
   const after = fs.statSync(source);
-  if (!r.start.ok || r.state.status !== 'done') return record(name, false, r.start.error || r.state.error || r.state.status);
+  if (!r.start.ok || r.state.status !== 'done') return record(name, false, `${r.start.error || r.state.error || r.state.status} ${(r.state.errorDetail ?? '').slice(-300)}`);
   const o = probeRaw(r.state.output!);
   const v = o.streams.find((x: any) => x.codec_type === 'video');
   const a = o.streams.find((x: any) => x.codec_type === 'audio');
@@ -194,6 +194,7 @@ async function main() {
     if ('error' in est) record('estimativa por amostras', false, est.error);
     else {
       const r = await convert('longo.mp4', presetSettings('balanced'), 'cpu', 'estimativa');
+      if (r.state.status !== 'done') console.log(r.state.errorDetail?.slice(-300));
       record('estimativa por amostras contém o resultado real', r.state.outputSize! >= est.min && r.state.outputSize! <= est.max, `estimado ${mb(est.min)}–${mb(est.max)} · real ${mb(r.state.outputSize)} · CPU ${r.seconds.toFixed(1)} s`);
     }
   }

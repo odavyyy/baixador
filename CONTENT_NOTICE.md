@@ -13,7 +13,7 @@
   Foundation | [peach.blender.org](https://peach.blender.org/), sob
   [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/deed.pt-br). As capturas são recortes da interface
   que incluem a capa do vídeo.
-- **Programas de terceiros.** O yt-dlp e o FFmpeg são instalados por você e seguem as próprias licenças. As
+- **Programas de terceiros.** O yt-dlp, o FFmpeg e o Deno são instalados separadamente (por você ou, a seu pedido, pelo app, a partir das páginas oficiais) e seguem as próprias licenças. As
   bibliotecas incluídas no app estão em [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 Se você é titular de um direito e acredita que algo **neste repositório** o viola, abra uma

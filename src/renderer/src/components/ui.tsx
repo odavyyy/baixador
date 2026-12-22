@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ChevronDown, ImageOff, Music2, X } from 'lucide-react';
 
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ');
@@ -17,7 +17,7 @@ export function Button({ variant = 'secondary', size = 'md', icon, className, ch
         size === 'sm' && 'h-8 px-3 text-[13px]',
         size === 'md' && 'h-9 px-4 text-[13.5px]',
         size === 'lg' && 'h-12 px-6 text-[15px]',
-        variant === 'primary' && 'bg-accent text-white shadow-[0_6px_20px_-8px_rgb(var(--accent)/.8)] hover:brightness-110',
+        variant === 'primary' && 'bg-fill text-white hover:brightness-110',
         variant === 'secondary' && 'bg-elev text-fg hover:bg-line/70 border border-line/60',
         variant === 'ghost' && 'text-muted hover:text-fg hover:bg-elev',
         variant === 'danger' && 'bg-bad/15 text-bad hover:bg-bad/25',
@@ -57,6 +57,8 @@ export function Segmented<T extends string>({ value, onChange, options, size = '
       {options.map((o) => (
         <button
           key={o.value}
+          type="button"
+          aria-pressed={value === o.value}
           onClick={() => onChange(o.value)}
           className={cx(
             'focus-ring inline-flex items-center gap-2 rounded-md font-medium transition-all duration-200',
@@ -72,24 +74,27 @@ export function Segmented<T extends string>({ value, onChange, options, size = '
   );
 }
 
-export function Toggle({ checked, onChange, disabled }: { checked: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
+export function Toggle({ checked, onChange, disabled, label }: { label?: string; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
   return (
     <button
+      type="button"
       role="switch"
+      aria-label={label}
       aria-checked={checked}
       disabled={disabled}
       onClick={() => onChange(!checked)}
-      className={cx('focus-ring relative h-[22px] w-[38px] shrink-0 rounded-full transition-colors duration-200', checked ? 'bg-accent' : 'bg-line')}
+      className={cx('focus-ring relative h-[22px] w-[38px] shrink-0 rounded-full transition-colors duration-200', checked ? 'bg-fill' : 'bg-faint/50')}
     >
       <span className={cx('absolute top-[3px] h-4 w-4 rounded-full bg-white shadow transition-all duration-200', checked ? 'left-[19px]' : 'left-[3px]')} />
     </button>
   );
 }
 
-export function Select<T extends string | number>({ value, onChange, options, className }: { value: T; onChange: (v: T) => void; options: { value: T; label: string }[]; className?: string }) {
+export function Select<T extends string | number>({ value, onChange, options, className, label }: { label?: string; value: T; onChange: (v: T) => void; options: { value: T; label: string }[]; className?: string }) {
   return (
     <div className={cx('relative', className)}>
       <select
+        aria-label={label}
         value={String(value)}
         onChange={(e) => {
           const o = options.find((x) => String(x.value) === e.target.value);
@@ -109,10 +114,10 @@ export function Select<T extends string | number>({ value, onChange, options, cl
 export function Progress({ value, tone = 'accent', indeterminate }: { value: number; tone?: 'accent' | 'ok' | 'bad' | 'muted'; indeterminate?: boolean }) {
   const color = { accent: 'bg-accent', ok: 'bg-ok', bad: 'bg-bad', muted: 'bg-faint' }[tone];
   return (
-    <div className="h-1.5 w-full overflow-hidden rounded-full bg-elev">
+    <div role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={indeterminate ? undefined : Math.round(value)} className="h-1.5 w-full overflow-hidden rounded-full bg-elev">
       <div
         className={cx('h-full rounded-full transition-[width] duration-300 ease-out', color, indeterminate && 'stripes')}
-        style={{ width: `${indeterminate ? 100 : Math.max(2, Math.min(100, value))}%` }}
+        style={{ width: `${indeterminate ? 100 : value > 0 ? Math.max(2, Math.min(100, value)) : 0}%` }}
       />
     </div>
   );
@@ -124,7 +129,7 @@ export function Thumb({ src, className, audio }: { src?: string; className?: str
   return (
     <div className={cx('relative overflow-hidden bg-elev', className)}>
       {src && !err ? (
-        <img src={src} onError={() => setErr(true)} className="h-full w-full object-cover" draggable={false} loading="lazy" referrerPolicy="no-referrer" />
+        <img alt="" src={src} onError={() => setErr(true)} className="h-full w-full object-cover" draggable={false} loading="lazy" referrerPolicy="no-referrer" />
       ) : (
         <div className="grid h-full w-full place-items-center text-faint">{audio ? <Music2 size={20} /> : <ImageOff size={20} />}</div>
       )}
@@ -167,6 +172,22 @@ export function Empty({ icon, title, msg, action }: { icon: React.ReactNode; tit
 }
 
 export function Modal({ open, onClose, title, children, footer }: { open: boolean; onClose: () => void; title: string; children: React.ReactNode; footer?: React.ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  // focus goes into the dialog, stays there with Tab, and returns to where it was
+  useEffect(() => {
+    if (!open) return;
+    const before = document.activeElement as HTMLElement | null;
+    box.current?.focus();
+    return () => before?.focus?.();
+  }, [open]);
+  const trap = (e: React.KeyboardEvent) => {
+    if (e.key !== 'Tab' || !box.current) return;
+    const all = [...box.current.querySelectorAll<HTMLElement>('button, input, select, textarea, a[href]')].filter((x) => !x.hasAttribute('disabled'));
+    if (!all.length) return;
+    const first = all[0], last = all[all.length - 1];
+    if (e.shiftKey && (document.activeElement === first || document.activeElement === box.current)) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  };
   useEffect(() => {
     if (!open) return;
     const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -176,7 +197,7 @@ export function Modal({ open, onClose, title, children, footer }: { open: boolea
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-black/50 backdrop-blur-[2px] animate-in" onMouseDown={onClose}>
-      <div className="w-[440px] max-w-[92vw] rounded-xl border border-line bg-card p-5 shadow-2xl" onMouseDown={(e) => e.stopPropagation()}>
+      <div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title} onKeyDown={trap} className="outline-none w-[440px] max-w-[92vw] rounded-xl border border-line bg-card p-5 shadow-2xl" onMouseDown={(e) => e.stopPropagation()}>
         <div className="mb-3 flex items-center justify-between">
           <h3 className="text-[15px] font-semibold">{title}</h3>
           <IconButton title="Fechar" onClick={onClose}><X size={16} /></IconButton>

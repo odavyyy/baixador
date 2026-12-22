@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertCircle, ArrowRight, Clipboard, Clock, Download, Film, Layers, Link2, Loader2, Music, Sparkles, User, X } from 'lucide-react';
+import { AlertCircle, ArrowRight, CheckCircle2, Clipboard, Clock, Download, Film, Layers, Link2, Loader2, Music, Search, User, X } from 'lucide-react';
 import type { DownloadMode, DownloadRequest, MediaInfo, Settings, VideoOption } from '@shared/types';
 import { api, useStore } from '../lib/store';
 import { Badge, Button, Card, Segmented, Thumb, cx } from '../components/ui';
-import { bytes, duration, isUrl } from '../lib/format';
+import { bytes, date, duration, isUrl, modeLabel } from '../lib/format';
 import { PlaylistResult } from './Playlist';
-import { extractUrls } from '@shared/links';
+import { clock, extractUrls, startTimeOf, videoKey as sameVideo } from '@shared/links';
 import { BatchInput, FailedLinks } from '../components/BatchInput';
 import { FolderPicker } from '../components/FolderPicker';
+import { ToolsSetup } from '../components/ToolsSetup';
+import { ClipOption, initialClip, readClip, SubtitleOption, useSubtitles } from '../components/ExtraOptions';
 
 type Kind = 'video' | 'audio';
 type Container = 'mp4' | 'mkv';
@@ -15,8 +17,7 @@ type AudioFmt = 'mp3' | 'original';
 const BITRATES = [128, 192, 256, 320] as const;
 
 export function HomePage() {
-  const { home, setHome, analyzeUrl, settings, tools, go } = useStore();
-  const missing = tools ? [!tools.ytdlp.ok && 'yt-dlp', !tools.ffmpeg.ok && 'FFmpeg'].filter(Boolean) : [];
+  const { home, setHome, analyzeUrl, settings } = useStore();
   const [clip, setClip] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -61,20 +62,16 @@ export function HomePage() {
           </div>
         )}
 
-        {missing.length > 0 && (
-          <div className="mx-auto mb-4 flex max-w-[820px] items-center gap-3 rounded-xl border border-warn/30 bg-warn/10 px-4 py-3 text-[13px] animate-in">
-            <AlertCircle size={16} className="shrink-0 text-warn" />
-            <span className="flex-1 text-muted"><span className="font-medium text-fg">{missing.join(' e ')} não {missing.length > 1 ? 'foram encontrados' : 'foi encontrado'}.</span> Instale ou indique o caminho em Configurações › Programas.</span>
-            <Button size="sm" onClick={() => go('settings')}>Configurar</Button>
-          </div>
-        )}
+        <ToolsSetup className="mx-auto mb-4 max-w-[820px]" />
 
         {home.batchMode ? <BatchInput /> : (
         <form onSubmit={(e) => { e.preventDefault(); submit(); }} className="mx-auto max-w-[820px]">
-          <div className="group flex items-center gap-2 rounded-2xl border border-line bg-card p-2 pl-4 shadow-[0_10px_40px_-20px_rgba(0,0,0,.6)] transition-colors focus-within:border-accent/60">
+          <div className="group flex items-center gap-2 rounded-2xl border border-line bg-card p-2 pl-4 transition-colors focus-within:border-accent/60">
             <Link2 size={18} className="shrink-0 text-faint group-focus-within:text-accent" />
             <input
               ref={inputRef}
+              data-link-box
+              aria-label="Link do vídeo"
               value={home.url}
               onChange={(e) => setHome((h) => ({ ...h, url: e.target.value, phase: h.phase === 'error' ? 'idle' : h.phase }))}
               onPaste={(e) => {
@@ -97,7 +94,7 @@ export function HomePage() {
             {analyzing ? (
               <Button type="button" size="lg" variant="secondary" onClick={() => api.cancelAnalyze()} icon={<Loader2 size={17} className="animate-spin" />}>Cancelar</Button>
             ) : (
-              <Button type="submit" size="lg" variant="primary" disabled={!home.url.trim()} icon={<Sparkles size={17} />}>Analisar</Button>
+              <Button type="submit" size="lg" variant="primary" disabled={!home.url.trim()} icon={<Search size={17} />}>Analisar</Button>
             )}
           </div>
         </form>
@@ -111,12 +108,12 @@ export function HomePage() {
         {clip && !analyzing && !home.batchMode && (
           <div className="mx-auto mt-3 flex max-w-[820px] items-center gap-3 rounded-xl border border-accent/30 bg-accent/10 px-4 py-2.5 animate-in">
             <Clipboard size={16} className="shrink-0 text-accent" />
-            <div className="min-w-0 flex-1 text-[13px]">
+            <div className="min-w-0 flex-1 truncate text-[13px]">
               <span className="text-muted">Link copiado: </span>
-              <span className="truncate font-medium">{clip}</span>
+              <span className="font-medium">{clip}</span>
             </div>
             <Button size="sm" variant="primary" onClick={() => { setHome((h) => ({ ...h, url: clip })); submit(clip); }}>Colar e analisar</Button>
-            <button onClick={() => setClip(null)} className="text-faint hover:text-fg"><X size={15} /></button>
+            <button aria-label="Dispensar" onClick={() => setClip(null)} className="text-faint hover:text-fg"><X size={15} /></button>
           </div>
         )}
       </div>
@@ -174,7 +171,7 @@ function pickDefault(opts: VideoOption[], q: Settings['defaultVideoQuality']): s
 const fpsLabel = (o: VideoOption) => (o.fps && o.fps > 30 ? `${o.fps} FPS` : o.fps ? `${o.fps} FPS` : '');
 
 function Result({ info, settings }: { info: MediaInfo; settings: Settings }) {
-  const { toast, go, analyzeUrl } = useStore();
+  const { toast, go, analyzeUrl, history } = useStore();
   const hasVideo = info.videoOptions.length > 0;
   const hasAudio = info.audioOptions.length > 0 || info.videoOptions.some((o) => o.bestHasAudio);
   const [kind, setKind] = useState<Kind>(hasVideo ? settings.defaultMode : 'audio');
@@ -185,6 +182,11 @@ function Result({ info, settings }: { info: MediaInfo; settings: Settings }) {
   const [audioId, setAudioId] = useState(info.audioOptions[0]?.formatId ?? '');
   const [outDir, setOutDir] = useState(settings.downloadDir);
   const [sending, setSending] = useState(false);
+  const linkStart = startTimeOf(info.url);
+  const [part, setPart] = useState(() => initialClip(info.duration, linkStart));
+  const { clip, error: clipError } = readClip(part, info.duration);
+  const subs = useSubtitles(info.subtitles);
+  const before = useMemo(() => history.find((h) => sameVideo(h.url) === sameVideo(info.url)), [history, info.url]);
 
   useEffect(() => setOutDir(settings.downloadDir), [settings.downloadDir]);
 
@@ -200,7 +202,10 @@ function Result({ info, settings }: { info: MediaInfo; settings: Settings }) {
       if (!o) return { ...base, mode, formatSpec: 'bv*+ba/b', qualityLabel: 'Melhor qualidade' };
       const id = container === 'mp4' ? o.mp4FormatId : o.bestFormatId;
       const withAudio = container === 'mp4' ? o.mp4HasAudio : o.bestHasAudio;
-      const spec = withAudio ? id : container === 'mp4' ? `${id}+bestaudio[ext=m4a]/${id}+bestaudio/${id}` : `${id}+bestaudio/${id}`;
+      // sites change their format ids: after a long wait in the queue, the same resolution is still found
+      const h = o.height ? `[height<=${o.height}]` : '';
+      const later = `bv*${h}+ba/b${h}`;
+      const spec = withAudio ? `${id}/${later}` : container === 'mp4' ? `${id}+bestaudio[acodec^=mp4a]/${id}+bestaudio[ext=m4a]/${id}+bestaudio/${later}` : `${id}+bestaudio/${later}`;
       return {
         ...base, mode, formatSpec: spec,
         qualityLabel: `${o.label}${o.fps && o.fps > 30 ? ` ${o.fps}fps` : ''}`,
@@ -216,15 +221,18 @@ function Result({ info, settings }: { info: MediaInfo; settings: Settings }) {
     }
     const a = info.audioOptions.find((x) => x.formatId === audioId) ?? info.audioOptions[0];
     return {
-      ...base, mode: 'audio', formatSpec: a ? a.formatId : 'bestaudio/best',
+      ...base, mode: 'audio', formatSpec: a ? `${a.formatId}/bestaudio/best` : 'bestaudio/best',
       qualityLabel: a ? `${a.codec}${a.abr ? ` ${a.abr} kbps` : ''}` : 'Original', expectedSize: a?.size,
     };
   }, [info, kind, container, videoKey, audioFmt, bitrate, audioId, top]);
 
+  // a part of the video takes about its share of the size
+  const size = req.expectedSize && clip?.end && info.duration ? Math.round((req.expectedSize * (clip.end - clip.start)) / info.duration) : req.expectedSize;
+
   const download = async () => {
     setSending(true);
     try {
-      await api.enqueue({ ...req, outputDir: outDir });
+      await api.enqueue({ ...req, expectedSize: size, outputDir: outDir, clip, subtitles: kind === 'video' && !clip ? subs.choice : undefined });
       toast({ kind: 'info', title: 'Adicionado aos downloads', msg: `${info.title} · ${req.qualityLabel}`, action: { label: 'Ver downloads', run: () => go('downloads') } });
     } finally {
       setSending(false);
@@ -262,6 +270,14 @@ function Result({ info, settings }: { info: MediaInfo; settings: Settings }) {
         </div>
       )}
 
+      {before && (
+        <div className="flex items-center gap-3 rounded-xl border border-line/70 bg-card px-4 py-2.5 text-[13px]">
+          <CheckCircle2 size={16} className="shrink-0 text-ok" />
+          <span className="min-w-0 flex-1 truncate text-muted"><span className="font-medium text-fg">Você já baixou este vídeo</span> · {modeLabel[before.mode]}, {before.qualityLabel} · {date(before.date)}</span>
+          <Button size="sm" variant="ghost" onClick={() => api.showInFolder(before.filePath)}>Mostrar na pasta</Button>
+        </div>
+      )}
+
       {info.outdatedWarning && (
         <div className="flex items-center gap-3 rounded-xl border border-warn/30 bg-warn/10 px-4 py-2.5 text-[13px]">
           <AlertCircle size={16} className="shrink-0 text-warn" />
@@ -296,7 +312,7 @@ function Result({ info, settings }: { info: MediaInfo; settings: Settings }) {
         <div className="mt-5">
           {kind === 'video' && (
             <>
-              <div className="mb-2.5 text-[12px] font-medium uppercase tracking-wider text-faint">Qualidade</div>
+              <div className="mb-2.5 text-[13px] font-medium text-muted">Qualidade</div>
               <div className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2">
                 {top && (
                   <OptionTile
@@ -305,7 +321,6 @@ function Result({ info, settings }: { info: MediaInfo; settings: Settings }) {
                     title="Melhor"
                     sub={`${top.label}${top.fps && top.fps > 30 ? ` · ${top.fps} FPS` : ''}`}
                     meta={sizeText(container === 'mp4' ? top.mp4Size : top.bestSize)}
-                    highlight
                   />
                 )}
                 {info.videoOptions.map((o) => (
@@ -329,7 +344,7 @@ function Result({ info, settings }: { info: MediaInfo; settings: Settings }) {
 
           {kind === 'audio' && audioFmt === 'mp3' && (
             <>
-              <div className="mb-2.5 text-[12px] font-medium uppercase tracking-wider text-faint">Bitrate do MP3</div>
+              <div className="mb-2.5 text-[13px] font-medium text-muted">Bitrate do MP3</div>
               <div className="grid grid-cols-4 gap-2">
                 {BITRATES.map((b) => (
                   <OptionTile
@@ -352,7 +367,7 @@ function Result({ info, settings }: { info: MediaInfo; settings: Settings }) {
 
           {kind === 'audio' && audioFmt === 'original' && (
             <>
-              <div className="mb-2.5 text-[12px] font-medium uppercase tracking-wider text-faint">Faixas de áudio disponíveis</div>
+              <div className="mb-2.5 text-[13px] font-medium text-muted">Faixas de áudio disponíveis</div>
               <div className="grid grid-cols-[repeat(auto-fill,minmax(170px,1fr))] gap-2">
                 {info.audioOptions.map((a, i) => (
                   <OptionTile
@@ -362,7 +377,6 @@ function Result({ info, settings }: { info: MediaInfo; settings: Settings }) {
                     title={`${a.codec}${a.abr ? ` · ${a.abr} kbps` : ''}`}
                     sub={[i === 0 ? 'Melhor' : '', a.ext === 'webm' ? '.opus' : `.${a.ext}`, a.note].filter(Boolean).join(' · ')}
                     meta={sizeText(a.size)}
-                    highlight={i === 0}
                   />
                 ))}
               </div>
@@ -371,13 +385,18 @@ function Result({ info, settings }: { info: MediaInfo; settings: Settings }) {
           )}
         </div>
 
-        <div className="mt-6 flex items-center gap-3 border-t border-line/60 pt-4">
+        <div className="mt-5 divide-y divide-line/60 border-t border-line/60">
+          <ClipOption value={part} onChange={setPart} duration={info.duration} linkStart={linkStart} />
+          {kind === 'video' && <SubtitleOption subs={subs} cut={!!clip} />}
+        </div>
+
+        <div className="flex items-center gap-3 border-t border-line/60 pt-4">
           <FolderPicker value={outDir} onChange={setOutDir} />
           <div className="text-right text-[12.5px] text-muted">
             <div className="font-medium text-fg">{req.qualityLabel}{kind === 'video' ? ` · ${container.toUpperCase()}` : audioFmt === 'mp3' ? ' · MP3' : ''}</div>
-            {req.expectedSize ? <div>~{bytes(req.expectedSize)}</div> : null}
+            {size ? <div>~{bytes(size)}{clip?.end ? ` · ${clock(clip.end - clip.start)}` : ''}</div> : null}
           </div>
-          <Button size="lg" variant="primary" onClick={download} disabled={sending} icon={sending ? <Loader2 size={17} className="animate-spin" /> : <Download size={17} />}>
+          <Button size="lg" variant="primary" onClick={download} disabled={sending || !!clipError} icon={sending ? <Loader2 size={17} className="animate-spin" /> : <Download size={17} />}>
             Baixar
           </Button>
         </div>
@@ -392,9 +411,11 @@ function Result({ info, settings }: { info: MediaInfo; settings: Settings }) {
 
 const sizeText = (n?: number) => (n ? `~${bytes(n)}` : 'Tamanho desconhecido');
 
-function OptionTile({ active, onClick, title, sub, meta, highlight }: { active: boolean; onClick: () => void; title: string; sub?: string; meta?: string; highlight?: boolean }) {
+function OptionTile({ active, onClick, title, sub, meta }: { active: boolean; onClick: () => void; title: string; sub?: string; meta?: string }) {
   return (
     <button
+      type="button"
+      aria-pressed={active}
       onClick={onClick}
       className={cx(
         'focus-ring relative rounded-lg border px-3.5 py-3 text-left transition-all duration-150',
@@ -403,7 +424,6 @@ function OptionTile({ active, onClick, title, sub, meta, highlight }: { active: 
     >
       <div className="flex items-center gap-1.5 text-[14.5px] font-semibold">
         {title}
-        {highlight && <Sparkles size={13} className="text-accent" />}
       </div>
       {sub && <div className="mt-0.5 truncate text-[12px] text-muted">{sub}</div>}
       {meta && <div className="mt-1.5 text-[11.5px] text-faint">{meta}</div>}

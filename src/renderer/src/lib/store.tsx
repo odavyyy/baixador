@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { extractUrls } from '@shared/links';
 import type { ConvertRequest, ConvertSettings, ConvertState, EncoderPref, MediaProbe } from '@shared/convert';
-import type { Api, FailedLink, HistoryItem, Job, MediaInfo, PlaylistInfo, Settings, ToolStatus } from '@shared/types';
+import type { Api, FailedLink, HistoryItem, InstallState, Job, MediaInfo, PlaylistInfo, Settings, ToolName, ToolStatus } from '@shared/types';
 
 declare global { interface Window { api: Api } }
 export const api = window.api;
@@ -59,6 +60,13 @@ interface Store {
   analyzeUrl: (url: string) => Promise<void>;
   analyzeList: (urls: string[], text: string) => Promise<void>;
   tools: ToolStatus | null;
+  recheckTools: () => Promise<void>;
+  install: InstallState;
+  startInstall: (tools: ToolName[]) => Promise<void>;
+  /** opens a file made by the app, saying why when it can't */
+  openFile: (path: string) => Promise<void>;
+  /** what every pasted or dropped text goes through: one link is analyzed, several open the list */
+  takeText: (text: string) => boolean;
   convert: ConvertState;
   conv: ConverterUi;
   setConv: React.Dispatch<React.SetStateAction<ConverterUi>>;
@@ -141,7 +149,23 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, [jobs, toast]);
 
   // re-check yt-dlp / FFmpeg whenever their paths change
-  useEffect(() => { if (settings) api.checkTools().then(setTools); }, [settings?.ytdlpPath, settings?.ffmpegPath]);
+  const recheckTools = useCallback(async () => setTools(await api.checkTools()), []);
+  useEffect(() => { if (settings) void recheckTools(); }, [settings?.ytdlpPath, settings?.ffmpegPath]);
+
+  const [install, setInstall] = useState<InstallState>({ status: 'idle' });
+  useEffect(() => api.onInstall(setInstall), []);
+  const startInstall = useCallback(async (names: ToolName[]) => {
+    const r = await api.installTools(names);
+    setInstall(r);
+    setSettings(await api.getSettings()); // the paths now point at the installed copies
+    await recheckTools();
+    if (r.status === 'done') toast({ kind: 'ok', title: 'Tudo pronto', msg: 'Os programas foram instalados e conferidos.' });
+  }, [recheckTools, toast]);
+
+  const openFile = useCallback(async (p: string) => {
+    const error = await api.openFile(p);
+    if (error) toast({ kind: 'error', title: 'Não foi possível abrir', msg: error });
+  }, [toast]);
 
   const dark = settings ? settings.theme === 'dark' || (settings.theme === 'system' && systemDark) : true;
   useEffect(() => {
@@ -181,9 +205,21 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
+  const takeText = useCallback((text: string) => {
+    const { urls } = extractUrls(text);
+    if (!urls.length) return false;
+    if (urls.length === 1) void analyzeUrl(urls[0]);
+    else {
+      void api.cancelAnalyze();
+      setHome({ url: '', phase: 'idle', batchMode: true, batchText: urls.join('\n') });
+      setPage('home');
+    }
+    return true;
+  }, [analyzeUrl]);
+
   const value = useMemo<Store>(
-    () => ({ settings, updateSettings, jobs, history, page, go, toasts, toast, dismiss, dark, home, setHome, analyzeUrl, analyzeList, tools, convert, conv, setConv, startConvert, dismissConvert }),
-    [convert, conv, startConvert, dismissConvert, settings, updateSettings, jobs, history, page, go, toasts, toast, dismiss, dark, home, analyzeUrl, analyzeList, tools],
+    () => ({ settings, updateSettings, jobs, history, page, go, toasts, toast, dismiss, dark, home, setHome, analyzeUrl, analyzeList, tools, recheckTools, install, startInstall, openFile, takeText, convert, conv, setConv, startConvert, dismissConvert }),
+    [convert, conv, startConvert, dismissConvert, settings, updateSettings, jobs, history, page, go, toasts, toast, dismiss, dark, home, analyzeUrl, analyzeList, tools, recheckTools, install, startInstall, openFile, takeText],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

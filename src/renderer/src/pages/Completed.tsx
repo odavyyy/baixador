@@ -9,7 +9,7 @@ import { RemoveDialog } from './History';
 const WEEK = 7 * 24 * 3600 * 1000;
 
 export function CompletedPage() {
-  const { history, settings, go } = useStore();
+  const { history, settings, go, openFile } = useStore();
   const [removing, setRemoving] = useState<HistoryItem | null>(null);
   const recent = history.filter((h) => Date.now() - h.date < WEEK);
 
@@ -25,8 +25,8 @@ export function CompletedPage() {
       ) : (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(230px,1fr))] gap-4">
           {recent.map((h) => (
-            <Card key={h.id} className="group overflow-hidden transition-all duration-200 hover:-translate-y-0.5 hover:border-line hover:shadow-xl">
-              <button className="relative block w-full" onClick={() => api.openFile(h.filePath)} title="Abrir arquivo">
+            <Card key={h.id} className="group overflow-hidden transition-all duration-200 hover:border-line">
+              <button className="relative block w-full" onClick={() => openFile(h.filePath)} title="Abrir arquivo">
                 <Thumb src={h.thumbnail} audio={isAudioMode(h.mode)} className="aspect-video w-full" />
                 <div className="absolute inset-0 grid place-items-center bg-black/40 opacity-0 transition-opacity group-hover:opacity-100">
                   <div className="grid h-11 w-11 place-items-center rounded-full bg-white/90 text-black"><Play size={18} className="ml-0.5" fill="currentColor" /></div>

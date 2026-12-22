@@ -1,12 +1,12 @@
 # Termos de uso do Baixador
 
-Última atualização: 28 de novembro de 2026 (versão 1.4.0)
+Última atualização: 22 de dezembro de 2026 (versão 1.5.0)
 
 ## O que é
 
 Um programa gratuito e de código aberto, com interface gráfica para o **yt-dlp** (download) e o **FFmpeg**
-(conversão), que você instala separadamente. O código pode ser usado, modificado e distribuído conforme a
-[Licença MIT](LICENSE). Estes termos explicam o uso do programa e **não retiram nenhum direito dado pela
+(conversão), que são instalados separadamente, por você ou pelo botão **Instalar** do app. O código pode
+ser usado, modificado e distribuído conforme a [Licença MIT](LICENSE). Estes termos explicam o uso do programa e **não retiram nenhum direito dado pela
 licença nem pela lei**.
 
 ## Seu uso

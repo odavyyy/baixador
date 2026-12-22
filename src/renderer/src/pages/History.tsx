@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { FileVideo, FolderOpen, History as HistoryIcon, Search, Trash2 } from 'lucide-react';
+import { FileVideo, FolderOpen, History as HistoryIcon, RotateCcw, Search, Trash2 } from 'lucide-react';
 import type { HistoryItem } from '@shared/types';
 import { api, useStore } from '../lib/store';
 import { Badge, Button, Card, Empty, IconButton, Modal, PageHeader, Segmented, Thumb, cx } from '../components/ui';
@@ -57,7 +57,7 @@ function useExists(items: HistoryItem[]) {
 }
 
 export function HistoryPage() {
-  const { history, go } = useStore();
+  const { history, go, analyzeUrl, openFile } = useStore();
   const [q, setQ] = useState('');
   const [filter, setFilter] = useState<'all' | 'video' | 'audio'>('all');
   const [removing, setRemoving] = useState<HistoryItem | null>(null);
@@ -79,7 +79,7 @@ export function HistoryPage() {
     <div>
       <PageHeader
         title="Histórico"
-        subtitle={`${history.length} ${history.length === 1 ? 'download' : 'downloads'} registrados`}
+        subtitle={`${history.length} ${history.length === 1 ? 'download registrado' : 'downloads registrados'}`}
         right={history.length > 0 && <Button variant="ghost" size="sm" icon={<Trash2 size={14} />} onClick={() => setConfirmClear(true)}>Limpar histórico</Button>}
       />
       {history.length === 0 ? (
@@ -89,7 +89,7 @@ export function HistoryPage() {
           <div className="mb-4 flex items-center gap-3">
             <div className="flex h-9 flex-1 items-center gap-2 rounded-lg border border-line/70 bg-elev/60 px-3 focus-within:border-accent/60">
               <Search size={15} className="text-faint" />
-              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por título, canal ou pasta" className="h-full flex-1 bg-transparent text-[13.5px] outline-none placeholder:text-faint" />
+              <input value={q} onChange={(e) => setQ(e.target.value)} aria-label="Buscar no histórico" placeholder="Buscar por título, canal ou pasta" className="h-full flex-1 bg-transparent text-[13.5px] outline-none placeholder:text-faint" />
             </div>
             <Segmented size="sm" value={filter} onChange={setFilter} options={[{ value: 'all', label: 'Todos' }, { value: 'video', label: 'Vídeos' }, { value: 'audio', label: 'Áudios' }]} />
           </div>
@@ -97,7 +97,7 @@ export function HistoryPage() {
             {items.map((h) => {
               const gone = missing.has(h.id);
               return (
-                <div key={h.id} className="group flex items-center gap-4 px-4 py-3 transition-colors hover:bg-elev/40">
+                <div key={h.id} className="lazy-row group flex items-center gap-4 px-4 py-3 transition-colors hover:bg-elev/40">
                   <Thumb src={h.thumbnail} audio={isAudioMode(h.mode)} className={cx('aspect-video w-[96px] shrink-0 rounded-md', gone && 'opacity-40')} />
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-[13.5px] font-medium" title={h.title}>{h.title}</div>
@@ -111,8 +111,9 @@ export function HistoryPage() {
                   </div>
                   <div className="w-[130px] shrink-0 text-right text-[12.5px] text-muted">{date(h.date)}</div>
                   <div className="flex shrink-0 items-center gap-0.5">
-                    <IconButton title="Abrir" tone="accent" disabled={gone} onClick={() => api.openFile(h.filePath)}><FileVideo size={16} /></IconButton>
+                    <IconButton title="Abrir" tone="accent" disabled={gone} onClick={() => openFile(h.filePath)}><FileVideo size={16} /></IconButton>
                     <IconButton title="Mostrar na pasta" disabled={gone} onClick={() => api.showInFolder(h.filePath)}><FolderOpen size={16} /></IconButton>
+                    <IconButton title="Baixar de novo" onClick={() => analyzeUrl(h.url)}><RotateCcw size={15} /></IconButton>
                     <IconButton title="Remover do histórico" tone="bad" onClick={() => setRemoving(h)}><Trash2 size={15} /></IconButton>
                   </div>
                 </div>

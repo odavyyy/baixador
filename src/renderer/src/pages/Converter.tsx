@@ -169,7 +169,7 @@ function Editor({ probe, hw, gpuEnabled, onChangeFile, dragging }: { probe: Medi
           <div className="mt-4 space-y-4">
             {GROUPS.map((g) => (
               <div key={g}>
-                <div className="mb-2 text-[12px] font-medium uppercase tracking-wider text-faint">{g}</div>
+                <div className="mb-2 text-[13px] font-medium text-muted">{g}</div>
                 <div className={cx('grid gap-2', g === 'Resolução e FPS' ? 'grid-cols-[repeat(auto-fill,minmax(118px,1fr))]' : 'grid-cols-[repeat(auto-fill,minmax(210px,1fr))]')}>
                   {PRESETS.filter((p) => p.group === g).map((p) => (
                     <button
@@ -271,7 +271,7 @@ function planLines(p: Plan): string[] {
 function Summary({ title, lines, action }: { title: string; lines: string[]; action?: React.ReactNode }) {
   return (
     <div>
-      <div className="text-[12px] font-medium uppercase tracking-wider text-faint">{title}</div>
+      <div className="text-[13px] font-medium text-muted">{title}</div>
       {lines.map((l, i) => <div key={i} className={cx('mt-1', i === 0 ? 'text-[13.5px] font-semibold' : 'text-[12.5px] text-muted')}>{l}</div>)}
       {action}
     </div>
@@ -421,7 +421,7 @@ function HardwarePanel({ hw, detecting, error, onDetect, enabled, onEnable, disa
 }
 
 function JobPanel({ state: j, onRetryCpu }: { state: ConvertState; onRetryCpu?: () => void }) {
-  const { dismissConvert } = useStore();
+  const { dismissConvert, openFile } = useStore();
   const name = j.output?.split(/[\\/]/).pop();
   const saved = j.inputSize && j.outputSize ? Math.round((1 - j.outputSize / j.inputSize) * 100) : 0;
   return (
@@ -434,7 +434,7 @@ function JobPanel({ state: j, onRetryCpu }: { state: ConvertState; onRetryCpu?: 
           <div className="truncate text-[12.5px] text-muted" title={j.output}>{j.status === 'error' ? j.error : name}</div>
         </div>
         {j.status === 'running' && <Button size="sm" variant="danger" icon={<X size={14} />} onClick={() => api.cancelConversion()}>Cancelar</Button>}
-        {j.status === 'done' && <><Button size="sm" onClick={() => api.openFile(j.output!)}>Abrir</Button><Button size="sm" variant="primary" icon={<FolderOpen size={14} />} onClick={() => api.showInFolder(j.output!)}>Abrir pasta</Button></>}
+        {j.status === 'done' && <><Button size="sm" onClick={() => openFile(j.output!)}>Abrir</Button><Button size="sm" variant="primary" icon={<FolderOpen size={14} />} onClick={() => api.showInFolder(j.output!)}>Abrir pasta</Button></>}
         {j.status === 'error' && j.canRetryCpu && onRetryCpu && <Button size="sm" variant="primary" icon={<Cpu size={14} />} onClick={onRetryCpu}>Tentar na CPU</Button>}
         {j.status !== 'running' && <button onClick={dismissConvert} title="Fechar" className="text-faint hover:text-fg"><X size={15} /></button>}
       </div>

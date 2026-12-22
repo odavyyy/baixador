@@ -14,6 +14,9 @@ Portuguese only.** The Portuguese [README](README.md) is the main one and has mo
   MP3 or the original audio. Playlists and albums: pick the items you want.
 - Download queue with progress, pause/resume, cancel, retry and history.
 - **Batch download** (paste up to 100 links at once) and a **preferred download folder**.
+- **From 1.5.0 (not released yet):** one-click install of yt-dlp, FFmpeg and Deno (official builds, SHA-256 checked),
+  download only a part of a video, subtitles (embedded or `.srt`), pause/resume all, speed limit, automatic retry when
+  the connection drops, and drag-and-drop or paste of links anywhere in the window.
 - **Video converter** (below).
 - **In-app updates** from this repository's GitHub releases, checked only when you click.
 
@@ -93,7 +96,7 @@ refused. Version 1.0.0 has no updater, so install the latest version manually on
 ## Build
 
 Node.js and npm (tested with Node 26 / npm 11): `npm ci`, then `npm run dev`, `npm start` or `npm run dist`.
-Tests: `npm run test:updater` (add `-- --real` to test against GitHub) and `npm run test:convert -- <folder>`
+Tests: `npm run test:unit`, `npm run test:downloads` (real yt-dlp and FFmpeg, local server), `npm run test:updater` (add `-- --real` to test against GitHub) and `npm run test:convert -- <folder>`
 (see [tests/README.md](tests/README.md)).
 
 ## Code signing policy

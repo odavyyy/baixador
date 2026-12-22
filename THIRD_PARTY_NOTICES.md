@@ -5,7 +5,8 @@ de terceiros listados abaixo. Os textos das licenças ficam no original, em ingl
 por `scripts/notices.mjs`.
 
 Não incluídos: o **yt-dlp** e as ferramentas de linha de comando do **FFmpeg** (ffmpeg.exe e ffprobe.exe)
-*não* são incluídos nem redistribuídos com o Baixador. O app usa as cópias que você instalou, sob as
+*não* são incluídos nem redistribuídos com o Baixador. O app usa as cópias que você instalou, ou que ele
+baixou das páginas oficiais a seu pedido (junto com o Deno, licença MIT), sob as
 licenças delas (yt-dlp: Unlicense, com componentes de outras licenças em algumas distribuições;
 FFmpeg: LGPL ou GPL, conforme a compilação).
 

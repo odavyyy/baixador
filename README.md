@@ -21,8 +21,8 @@ O Baixador é um app para Windows que baixa vídeo e áudio com o
 [yt-dlp](https://github.com/yt-dlp/yt-dlp) e o [FFmpeg](https://ffmpeg.org/). Você cola um link, vê as
 qualidades que existem de verdade, escolhe uma e baixa, sem digitar nenhum comando.
 
-Os programas yt-dlp e FFmpeg não vêm junto com o app. Ele usa as cópias que você já tem instaladas, e
-nada passa por um servidor nosso. (Veja [O que acessa a internet](#o-que-acessa-a-internet).)
+Os programas yt-dlp e FFmpeg não vêm junto com o app. Ele usa as cópias que você já tem ou, a partir da 1.5.0,
+instala as oficiais com um clique. Nada passa por um servidor nosso. (Veja [O que acessa a internet](#o-que-acessa-a-internet).)
 
 ## Funcionalidades
 
@@ -36,20 +36,30 @@ nada passa por um servidor nosso. (Veja [O que acessa a internet](#o-que-acessa-
   - **MP3:** 128, 192, 256 ou 320 kbps, convertido pelo FFmpeg, com capa, título e artista gravados no arquivo.
   - **Áudio original:** sem conversão (por exemplo, AAC `.m4a` ou Opus), escolhido entre as faixas que o
     yt-dlp lista.
+- **Só um trecho.** Escolha início e fim (`1:30`, `1:02:03`). Se o link tem um tempo (`?t=608`), ele já vem preenchido.
+  O corte é exato, por isso o trecho é recodificado e demora mais que um download comum.
+- **Legendas.** Dentro do vídeo ou em um arquivo `.srt`, inclusive as automáticas. Se elas falharem, o vídeo é salvo
+  mesmo assim, com um aviso. Não disponíveis junto com o recorte.
 - **Gerenciador de downloads**
   - Fila com número configurável de downloads simultâneos.
   - Progresso, velocidade, tempo restante e tamanho reais, lidos da saída do yt-dlp.
   - Pausar e continuar (o yt-dlp retoma o arquivo `.part`), cancelar (os arquivos parciais são apagados),
     tentar de novo, abrir o arquivo ou mostrar na pasta.
+  - Pausar tudo, continuar tudo e passar um item na frente da fila.
+  - Se a conexão cair, tenta de novo sozinho (até 3 vezes) e continua de onde parou.
+  - Enquanto baixa, os arquivos ficam em uma pasta oculta `.baixador-tmp` dentro do destino. Só o resultado final
+    aparece na sua pasta, e nada sobra ao cancelar.
 - **Histórico e downloads recentes**
   - Busca, filtro por vídeo ou áudio e capa salva no computador para cada download.
+  - **Baixar de novo** e aviso quando você analisa um vídeo que já baixou.
   - Remover um item não apaga o arquivo. É preciso marcar uma opção e confirmar, e mesmo assim ele vai
     para a Lixeira.
 - **Playlists e álbuns.** Cole o link da playlist, veja a lista, marque o que quiser e escolha áudio (MP3 ou
   original) ou vídeo (MP4 ou MKV). Cada item entra na fila, com progresso e opção de tentar de novo, e pode
   ser salvo em uma pasta com o nome da playlist. Em um link de vídeo que também faz parte de uma playlist,
   o app oferece ver a playlist inteira. Em playlists, a qualidade de vídeo é um limite ("até 1080p"),
-  porque cada vídeo não é analisado antes.
+  porque cada vídeo não é analisado antes. Dá para buscar na lista, desmarcar o que você já baixou e numerar os
+  arquivos (`01 - Título`).
 - **Download em lote.** Cole vários links de uma vez (até 100), marque o que quiser e baixe tudo com o mesmo
   formato. Links de playlist entram com os itens disponíveis, repetidos são ignorados e os que falham aparecem
   com o motivo.
@@ -60,9 +70,11 @@ nada passa por um servidor nosso. (Veja [O que acessa a internet](#o-que-acessa-
 - **Atualização em um clique.** Em **Configurações → Sobre e atualizações**, só quando você clica. Veja
   [Atualizações](#atualizações).
 - **Detecção de links copiados.** Copie um link em qualquer lugar e o app oferece colar.
+- **Atalhos.** `Ctrl+V` em qualquer tela analisa o link copiado, `Ctrl+L` vai para a caixa de link e `Ctrl+1` a
+  `Ctrl+7` trocam de tela. Você também pode arrastar um link do navegador para a janela.
 - **Configurações**
   - Pasta de destino (com o seletor do Windows), qualidade, formato e bitrate padrão, nome dos arquivos,
-    abrir a pasta ao concluir, downloads simultâneos e tema escuro, claro ou do sistema.
+    abrir a pasta ao concluir, downloads simultâneos, limite de velocidade e tema escuro, claro ou do sistema.
   - Notificações do Windows e uso opcional dos cookies do navegador, para vídeos com restrição de idade
     ou que exigem login.
 - **Diagnóstico.** Versões das ferramentas, botão **Atualizar yt-dlp** (`yt-dlp -U`) e registro técnico
@@ -174,7 +186,11 @@ que o yt-dlp instalado estava desatualizado naquele momento.
 - Para o YouTube, as versões recentes do yt-dlp também precisam de um runtime JavaScript, como o Deno.
   Veja a wiki do yt-dlp: <https://github.com/yt-dlp/yt-dlp/wiki/EJS>
 
-Uma forma de instalar os três é pelo winget:
+**A partir da versão 1.5.0**, o app oferece um botão **Instalar** quando falta algum deles. Ele baixa as versões
+oficiais do GitHub (cerca de 170 MB no total), confere o SHA-256 publicado por cada projeto e guarda tudo em
+`%APPDATA%\Baixador\bin`, sem mexer no resto do computador.
+
+Outra forma é instalar os três pelo winget:
 
 ```powershell
 winget install yt-dlp.yt-dlp
@@ -198,11 +214,12 @@ Você também pode compilar a partir do código-fonte.
 
 Na primeira execução, e sempre que um caminho configurado deixa de existir, ele procura nesta ordem:
 
-1. `C:\yt-dlp\yt-dlp.exe` e `C:\ffmpeg\bin\ffmpeg.exe` (ou `C:\Program Files\ffmpeg\bin\ffmpeg.exe`)
-2. Atalhos do winget: `%LOCALAPPDATA%\Microsoft\WinGet\Links`
-3. Atalhos do Scoop: `%USERPROFILE%\scoop\shims`
-4. Chocolatey: `%ProgramData%\chocolatey\bin`
-5. Qualquer um que esteja no `PATH` (`where yt-dlp.exe`)
+1. `%APPDATA%\Baixador\bin`, onde o botão **Instalar** guarda os programas
+2. `C:\yt-dlp\yt-dlp.exe` e `C:\ffmpeg\bin\ffmpeg.exe` (ou `C:\Program Files\ffmpeg\bin\ffmpeg.exe`)
+3. Atalhos do winget: `%LOCALAPPDATA%\Microsoft\WinGet\Links`
+4. Atalhos do Scoop: `%USERPROFILE%\scoop\shims`
+5. Chocolatey: `%ProgramData%\chocolatey\bin`
+6. Qualquer um que esteja no `PATH` (`where yt-dlp.exe`)
 
 Nenhum desses caminhos é obrigatório. Nas configurações, você pode apontar para qualquer `yt-dlp.exe` e
 `ffmpeg.exe`. A pasta do FFmpeg é enviada ao yt-dlp com `--ffmpeg-location`, por isso o `ffprobe.exe`
@@ -227,6 +244,8 @@ npm ci
 | `npm run dev` | Modo desenvolvimento: servidor do Vite com recarga automática da interface, mais o Electron. Reinicie após alterar `src/main`. |
 | `npm start` | Verifica os tipos, compila e abre o app. |
 | `npm run build` | Apenas verifica os tipos e compila para `dist/`. |
+| `npm run test:unit` | Testes rápidos: links, tempos, formatos, mensagens de erro e instalador dos programas. |
+| `npm run test:downloads` | Testes do motor de downloads com o yt-dlp e o FFmpeg reais e um servidor local. |
 | `npm run test:updater` | Testes do atualizador (`-- --real` também testa contra o GitHub). |
 | `npm run test:convert -- <pasta>` | Testes reais do conversor; veja [tests/README.md](tests/README.md). |
 | `npm run dist` | Gera o instalador e o zip portátil para Windows em `release/`. |
@@ -265,6 +284,7 @@ src/
     convert.ts          conversor (ffprobe, teste de encoders, FFmpeg)
     updater.ts          atualização pelo GitHub
     downloads.ts        fila, progresso, pausar/continuar/cancelar/tentar de novo, alternativa HLS
+    install.ts          instalação do yt-dlp, FFmpeg e Deno em um clique
     store.ts            armazenamento em JSON em %APPDATA%\Baixador
     logger.ts           registro técnico (tela Diagnóstico e arquivo de log diário)
     preload.ts          API disponível para a interface (contextIsolation, sandbox)
@@ -272,7 +292,7 @@ src/
     src/pages/          Início, Downloads, Concluídos, Histórico, Conversor, Configurações, Diagnóstico
     src/components/     componentes visuais
   shared/               tipos, regras do conversor e do atualizador
-tests/                  testes do conversor e do atualizador
+tests/                  testes rápidos, dos downloads, do conversor e do atualizador
 scripts/                modo desenvolvimento, empacotador do processo principal, arte e avisos de licença
 build/                  ícone do app (SVG, PNG e ICO)
 docs/                   capturas de tela, banner e o HTML que o gera
@@ -289,6 +309,8 @@ arquivos JSON em `%APPDATA%\Baixador`. As capas ficam na pasta `thumbs`, e os lo
   histórico.
 - **Atualizar yt-dlp** (em Diagnóstico) executa `yt-dlp -U`, que baixa a versão oficial. Isso só acontece
   quando você clica.
+- **Instalar** (quando falta um programa) baixa o yt-dlp, o FFmpeg e o Deno das páginas oficiais no GitHub. Só quando
+  você clica.
 - **Atualizar app** ou **Só verificar** (em Configurações) consultam o GitHub; **Atualizar app** também baixa e
   instala a versão nova. Só quando você clica.
 - **Cookies do navegador** (desativado por padrão) permite que o yt-dlp leia os cookies do seu navegador
@@ -302,9 +324,10 @@ arquivos JSON em `%APPDATA%\Baixador`. As capas ficam na pasta `thumbs`, e os lo
 
 | Problema | O que tentar |
 |---|---|
-| "yt-dlp não foi encontrado" ou "FFmpeg não foi encontrado" | Instale (veja os Requisitos) e vá em **Configurações → Programas → Detectar**, ou escolha o `.exe`. |
+| "yt-dlp não foi encontrado" ou "FFmpeg não foi encontrado" | Clique em **Instalar** no aviso da tela inicial (1.5.0 ou mais nova). Se já tiver os programas, vá em **Configurações → Programas → Detectar**, ou escolha o `.exe`. |
 | YouTube: erro 403, formatos faltando ou o aviso amarelo "pode estar desatualizado" | Atualize o yt-dlp (**Diagnóstico → Atualizar yt-dlp**) e confira se há um runtime JavaScript instalado ([wiki EJS](https://github.com/yt-dlp/yt-dlp/wiki/EJS)). Após um erro 403, o app tenta mais uma vez usando HLS. |
 | "Sign in to confirm you're not a bot" ou restrição de idade | **Configurações → Avançado → Usar cookies do navegador**, com um navegador em que você esteja logado. Navegadores baseados no Chromium costumam bloquear o banco de cookies enquanto estão abertos. O Firefox geralmente é mais fácil. |
+| Sobrou uma pasta oculta `.baixador-tmp` | Ela guarda downloads pausados ou com erro, para continuarem de onde pararam. Some quando eles terminam, são cancelados ou removidos da lista. |
 | O arquivo baixado tem "(720p 60fps)" no nome | Já existia um arquivo com o nome simples (por exemplo, em outra qualidade). O app não sobrescreve. |
 | O MP4 não abre | Acima de 1080p, os sites muitas vezes só oferecem VP9/AV1. Escolha 1080p ou menos para ter H.264, ou use um player como VLC ou mpv. |
 | O link abre só um vídeo, e não a playlist | Clique em **Ver playlist inteira**, que aparece quando o link também traz a playlist. Mixes automáticos do YouTube não são suportados, porque não têm fim. |
@@ -314,6 +337,19 @@ arquivos JSON em `%APPDATA%\Baixador`. As capas ficam na pasta `thumbs`, e os lo
 ## Testes e situação atual
 
 Testes feitos no Windows 11 Pro x64, com yt-dlp 2026.10.26, FFmpeg de novembro de 2026 e uma RTX 5060 Ti.
+
+**Versão 1.5.0** (ainda não publicada), com o yt-dlp 2026.12.06:
+- Motor de downloads: 23 cenários com o yt-dlp e o FFmpeg reais e um servidor local (pausar durante o áudio, cancelar
+  pausado, baixando e na conversão, fechar na conversão e reabrir, fila, títulos iguais, nomes ocupados, títulos longos,
+  legendas, trechos, queda de conexão, limite de velocidade e um download iniciado na 1.4.0).
+- App de desenvolvimento: análise real de um vídeo do YouTube, lote com 11 itens, pausar e continuar tudo, fechar e
+  reabrir no meio de uma conversão, arrastar link, atalhos e os temas claro e escuro.
+- App empacotado (sem o instalador): análise real de um vídeo do YouTube e um download do servidor local.
+- Instalador dos programas: testado com um servidor local (instalação, hash errado, desvio de endereço e cancelamento).
+  Os endereços e os arquivos de verificação oficiais foram conferidos, mas a instalação completa pelo GitHub não.
+- Conversor: todos os cenários refeitos, com mídias sintéticas, depois de uma correção no cancelamento.
+- Não testado nesta versão: downloads reais de sites (foram analisados, não baixados), o aviso ao fechar com algo em
+  andamento e a atualização da 1.4.0 para a 1.5.0.
 
 **Atualização em um clique (1.4.0):**
 - Testes do atualizador: 42 de 42 (40 com servidor simulado e 2 com a troca real de pasta).

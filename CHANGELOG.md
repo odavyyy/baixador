@@ -1,5 +1,31 @@
 # Histórico de versões
 
+## 1.5.0 (não publicada)
+
+- Novo: **instalação dos programas em um clique**. Se faltar o yt-dlp, o FFmpeg ou o Deno, o app baixa a versão
+  oficial, confere o SHA-256 e configura tudo.
+- Novo: **baixar só um trecho**, com início e fim. Links com `?t=` já vêm com o início preenchido.
+- Novo: **legendas** dentro do vídeo ou em `.srt`, inclusive automáticas.
+- Novo: pausar tudo, continuar tudo, passar na frente da fila, limite de velocidade e progresso na barra de tarefas.
+- Novo: nova tentativa automática quando a conexão cai, continuando de onde parou.
+- Novo: em playlists e lotes, busca, numeração dos arquivos e **Desmarcar os já baixados**. Aviso ao analisar um vídeo
+  que você já baixou e **Baixar de novo** no histórico.
+- Novo: colar um link em qualquer tela, arrastar um link para a janela e atalhos de teclado.
+- Melhoria: HLS e DASH baixam vários fragmentos ao mesmo tempo.
+- Melhoria: textos mais legíveis, navegação por teclado e leitores de tela, e menos animação se o Windows pedir.
+- Melhoria: o app pergunta antes de fechar com downloads ou uma conversão em andamento.
+- Correção: pausar durante o áudio e continuar baixava tudo de novo e criava um segundo arquivo.
+- Correção: cancelar deixava arquivos parciais na pasta. Agora eles ficam em uma pasta temporária, que é apagada.
+- Correção: fechar o app durante a conversão para MP3 deixava um arquivo cortado na pasta.
+- Correção: dois vídeos com o mesmo título, baixados juntos, podiam apagar um ao outro.
+- Correção: ao fechar o app, os itens da fila começavam a baixar e eram interrompidos um a um.
+- Correção: quando um item falhava logo ao iniciar, o seguinte podia ser iniciado duas vezes.
+- Correção: o mesmo vídeo colado como `youtu.be` e `youtube.com` era baixado duas vezes no lote.
+- Correção: uma faixa de áudio nova do YouTube aparecia como a resolução "medium". O MP4 agora prefere áudio AAC.
+- Correção: se a qualidade escolhida sumir enquanto o item espera na fila, o app usa outra da mesma resolução.
+- Correção: um servidor de capas lento podia impedir o registro no histórico.
+- Correção: vídeo bloqueado no país aparecia como removido; **Abrir** não avisava quando o arquivo tinha sido movido.
+
 ## 1.4.0 (28/11/2026)
 
 - Novo: **atualização em um clique**. **Atualizar app** (ou **Atualizar agora**) baixa, confere o SHA-256,

@@ -26,6 +26,8 @@ export interface Settings {
   cookiesFromBrowser: CookieBrowser;
   /** use NVIDIA NVENC in the converter (only after it passes the test) */
   useGpu: boolean;
+  /** KB/s for each download; 0 = no limit */
+  speedLimit: number;
 }
 
 export interface VideoOption {
@@ -55,6 +57,23 @@ export interface AudioOption {
   note?: string;
 }
 
+export interface Clip { start: number; end?: number }
+
+export interface SubtitleTrack {
+  lang: string;
+  name?: string;
+  /** made by speech recognition or machine translation */
+  auto: boolean;
+}
+
+export interface SubtitleChoice {
+  /** yt-dlp --sub-langs expressions */
+  langs: string[];
+  auto: boolean;
+  /** inside the video, or as an .srt next to it */
+  as: 'embed' | 'srt';
+}
+
 export interface MediaInfo {
   url: string;
   id: string;
@@ -69,6 +88,7 @@ export interface MediaInfo {
   bestAudioSize?: number; // size of the audio track merged into MP4
   bestAudioSizeAny?: number;
   formatCount: number;
+  subtitles: SubtitleTrack[];
   /** set when a single-video link also points to a playlist (…watch?v=X&list=Y) */
   playlistUrl?: string;
   /** set when yt-dlp warns that its YouTube challenge solver failed (usually: yt-dlp outdated) */
@@ -124,6 +144,11 @@ export interface DownloadRequest {
   batchKind?: 'list';
   /** puts the video id in the file name, for items of a batch that share a title */
   nameWithId?: boolean;
+  /** goes before the file name ("01 - ") */
+  namePrefix?: string;
+  subtitles?: SubtitleChoice;
+  /** only this part of the media, in seconds; no end = until it finishes */
+  clip?: Clip;
 }
 
 export interface Job extends DownloadRequest {
@@ -142,7 +167,15 @@ export interface Job extends DownloadRequest {
   finishedAt?: number;
   outputDir: string;
   usedFallback?: boolean;
-  nameSuffix?: string;
+  /** folder with this job's unfinished files, always inside outputDir (jobs made before 1.5.0 have none) */
+  tempDir?: string;
+  /** shown on a finished job, e.g. when the subtitles could not be downloaded */
+  notice?: string;
+  /** automatic attempts already made after connection failures */
+  retries?: number;
+  /** bytes already downloaded when the connection last failed */
+  retryFrom?: number;
+  retryAt?: number;
 }
 
 export interface HistoryItem {
@@ -168,6 +201,18 @@ export interface LogEntry {
 export interface ToolStatus {
   ytdlp: { ok: boolean; path: string; version?: string; error?: string };
   ffmpeg: { ok: boolean; path: string; version?: string; error?: string };
+  /** JavaScript runtime that yt-dlp needs for YouTube */
+  deno: { ok: boolean; path: string; version?: string; error?: string };
+}
+
+export type ToolName = 'ytdlp' | 'ffmpeg' | 'deno';
+export interface InstallState {
+  status: 'idle' | 'running' | 'done' | 'error' | 'canceled';
+  tool?: ToolName;
+  stage?: 'downloading' | 'verifying' | 'extracting';
+  received?: number;
+  total?: number;
+  error?: string;
 }
 
 export type AnalyzeResult =
@@ -211,6 +256,9 @@ export interface Api {
   checkTools(): Promise<ToolStatus>;
   detectTools(): Promise<Settings>;
   updateYtdlp(): Promise<{ ok: boolean; output: string }>;
+  installTools(tools: ToolName[]): Promise<InstallState>;
+  cancelInstall(): Promise<void>;
+  onInstall(cb: (s: InstallState) => void): () => void;
 
   analyze(url: string): Promise<AnalyzeResult>;
   cancelAnalyze(): Promise<void>;
@@ -226,6 +274,10 @@ export interface Api {
   retry(id: string): Promise<void>;
   removeJob(id: string): Promise<void>;
   clearFinished(): Promise<void>;
+  pauseAll(): Promise<void>;
+  resumeAll(): Promise<void>;
+  /** makes a waiting job the next one to start */
+  prioritize(id: string): Promise<void>;
   onJobs(cb: (jobs: Job[]) => void): () => void;
 
   listHistory(): Promise<HistoryItem[]>;

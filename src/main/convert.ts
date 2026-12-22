@@ -245,6 +245,7 @@ export class Converter {
       const probe = await probeFile(s, req.input);
       const hw = await detectHardware(s);
       const plan = buildPlan(probe, req.settings, req.pref, req.gpuEnabled, hw);
+      if (this.canceled) { this.busy = false; return { ok: false, error: 'Conversão cancelada.' }; }
       if (plan.blocked) { this.busy = false; return { ok: false, error: plan.blocked }; }
       const dir = req.outputDir || path.dirname(req.input);
       fs.mkdirSync(dir, { recursive: true });
@@ -292,6 +293,7 @@ export class Converter {
           this.update({ stage: label, attempt });
           const args = buildArgs(probe, current, { output: temp, pass, passlog: path.join(passDir, 'x264') });
           const range: [number, number] = !twoPass ? [0, 100] : pass === 1 ? [0, 40] : [40, 100];
+          if (this.canceled) throw new Error('canceled'); // cancelled while no FFmpeg was running
           const result = await this.ffmpeg(s.ffmpegPath, args, probe.duration, range);
           if (this.canceled) throw new Error('canceled');
           if (result.code !== 0) {

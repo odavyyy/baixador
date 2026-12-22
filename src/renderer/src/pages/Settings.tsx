@@ -1,15 +1,16 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { CheckCircle2, ChevronDown, FolderOpen, Moon, Monitor, Sun, XCircle } from 'lucide-react';
 import type { Settings, ToolStatus } from '@shared/types';
 import { api, useStore } from '../lib/store';
 import { Button, Card, PageHeader, Row, Segmented, Select, Toggle, cx } from '../components/ui';
 import { UpdatePanel } from '../components/UpdatePanel';
+import { ToolsSetup } from '../components/ToolsSetup';
 import { AboutPanel } from '../components/AboutPanel';
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="mb-6">
-      <h2 className="mb-2 text-[12px] font-medium uppercase tracking-wider text-faint">{title}</h2>
+      <h2 className="mb-2 text-[13px] font-medium text-muted">{title}</h2>
       <Card className="divide-y divide-line/60 px-5">{children}</Card>
     </section>
   );
@@ -26,10 +27,8 @@ function PathField({ value, onPick, onOpen }: { value: string; onPick: () => voi
 }
 
 export function SettingsPage() {
-  const { settings: s, updateSettings: set, toast } = useStore();
-  const [tools, setTools] = useState<ToolStatus | null>(null);
+  const { settings: s, updateSettings: set, toast, tools, recheckTools } = useStore();
   const [advanced, setAdvanced] = useState(s?.cookiesFromBrowser !== 'none');
-  useEffect(() => { if (s) api.checkTools().then(setTools); }, [s?.ytdlpPath, s?.ffmpegPath]);
   if (!s) return null;
   const save = (p: Partial<Settings>) => set(p).then(() => toast({ kind: 'ok', title: 'Configuração salva' }));
 
@@ -64,8 +63,11 @@ export function SettingsPage() {
         <Row label="Downloads simultâneos" hint="Quantos arquivos baixar ao mesmo tempo. Os demais esperam na fila.">
           <Select className="w-[120px]" value={s.maxConcurrent} onChange={(v) => save({ maxConcurrent: v })} options={[1, 2, 3, 4, 5].map((n) => ({ value: n, label: String(n) }))} />
         </Row>
+        <Row label="Limite de velocidade" hint="Vale para cada download. Útil para não ocupar toda a internet.">
+          <Select label="Limite de velocidade" className="w-[160px]" value={s.speedLimit} onChange={(v) => save({ speedLimit: v })} options={[{ value: 0, label: 'Sem limite' }, ...[512, 1024, 2048, 5120, 10240, 20480].map((k) => ({ value: k, label: k < 1024 ? `${k} KB/s` : `${k / 1024} MB/s` }))]} />
+        </Row>
         <Row label="Abrir a pasta ao concluir" hint="Mostra o arquivo no Explorador quando o download terminar.">
-          <Toggle checked={s.openFolderAfter} onChange={(v) => save({ openFolderAfter: v })} />
+          <Toggle label="Abrir a pasta ao concluir" checked={s.openFolderAfter} onChange={(v) => save({ openFolderAfter: v })} />
         </Row>
       </Section>
 
@@ -111,19 +113,20 @@ export function SettingsPage() {
           />
         </Row>
         <Row label="Detectar links copiados" hint="Oferece colar automaticamente quando você copia um link.">
-          <Toggle checked={s.clipboardWatch} onChange={(v) => save({ clipboardWatch: v })} />
+          <Toggle label="Detectar links copiados" checked={s.clipboardWatch} onChange={(v) => save({ clipboardWatch: v })} />
         </Row>
         <Row label="Notificações do Windows" hint="Avisa quando um download termina ou falha com o app em segundo plano.">
-          <Toggle checked={s.notifications} onChange={(v) => save({ notifications: v })} />
+          <Toggle label="Notificações do Windows" checked={s.notifications} onChange={(v) => save({ notifications: v })} />
         </Row>
         <Row label="Gravar título, capa e informações no arquivo" hint="Metadados no arquivo e capa embutida no MP3.">
-          <Toggle checked={s.embedMetadata} onChange={(v) => save({ embedMetadata: v })} />
+          <Toggle label="Gravar título, capa e informações no arquivo" checked={s.embedMetadata} onChange={(v) => save({ embedMetadata: v })} />
         </Row>
       </Section>
 
+      <ToolsSetup className="mb-6" />
       <Section title="Programas">
         <Row label="Localizar automaticamente" hint={"Procura o yt-dlp e o FFmpeg no PATH, em C:\\yt-dlp, C:\\ffmpeg, winget, Scoop e Chocolatey."}>
-          <Button onClick={async () => { const before = s; const after = await api.detectTools(); await set({}); toast(after.ytdlpPath !== before.ytdlpPath || after.ffmpegPath !== before.ffmpegPath ? { kind: 'ok', title: 'Caminhos atualizados' } : { kind: 'info', title: 'Nenhum caminho diferente encontrado' }); }}>Detectar</Button>
+          <Button onClick={async () => { const before = s; const after = await api.detectTools(); await set({}); await recheckTools(); toast(after.ytdlpPath !== before.ytdlpPath || after.ffmpegPath !== before.ffmpegPath ? { kind: 'ok', title: 'Caminhos atualizados' } : { kind: 'info', title: 'Nenhum caminho diferente encontrado' }); }}>Detectar</Button>
         </Row>
         <div className="py-3.5">
           <div className="flex items-center justify-between gap-6">
@@ -136,17 +139,22 @@ export function SettingsPage() {
             <div><div className="text-[13.5px] font-medium">FFmpeg</div><ToolLine t={tools?.ffmpeg} /></div>
             <PathField value={s.ffmpegPath} onPick={async () => { const p = await api.pickFile(s.ffmpegPath); if (p) save({ ffmpegPath: p }); }} />
           </div>
+        <div className="py-3.5">
+          <div className="text-[13.5px] font-medium">Deno</div>
+          <ToolLine t={tools?.deno} />
+          <div className="mt-0.5 text-[12.5px] text-muted">Usado pelo yt-dlp para ler os vídeos do YouTube.</div>
+        </div>
         </div>
       </Section>
 
       <section className="mb-6">
-        <h2 className="mb-2 text-[12px] font-medium uppercase tracking-wider text-faint">Sobre e atualizações</h2>
+        <h2 className="mb-2 text-[13px] font-medium text-muted">Sobre e atualizações</h2>
         <UpdatePanel />
         <AboutPanel />
       </section>
 
       <section>
-        <button onClick={() => setAdvanced((v) => !v)} className="mb-2 flex items-center gap-1 text-[12px] font-medium uppercase tracking-wider text-faint hover:text-muted">
+        <button onClick={() => setAdvanced((v) => !v)} className="mb-2 flex items-center gap-1 text-[13px] font-medium text-muted hover:text-muted">
           Avançado <ChevronDown size={14} className={cx('transition-transform', advanced && 'rotate-180')} />
         </button>
         {advanced && (

@@ -2,11 +2,19 @@
 import { spawn, execFile, execFileSync, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import type { AnalyzeResult, AudioOption, BatchResult, MediaInfo, PlaylistEntry, PlaylistInfo, Settings, ToolStatus, VideoOption } from '../shared/types';
-import { MAX_BATCH_LINKS } from '../shared/links';
+import type { AnalyzeResult, AudioOption, BatchResult, MediaInfo, PlaylistEntry, PlaylistInfo, Settings, SubtitleTrack, ToolStatus, VideoOption } from '../shared/types';
+import { MAX_BATCH_LINKS, videoKey } from '../shared/links';
 import { logger } from './logger';
+import { dataDir } from './store';
 
-export const childEnv = () => ({ ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' });
+/** Where "Instalar" puts yt-dlp, FFmpeg and Deno. */
+export const toolsDir = () => path.join(dataDir(), 'bin');
+
+/** The app's own tools folder goes last on PATH: that is how yt-dlp finds a Deno installed there, in any version. */
+export function childEnv(): NodeJS.ProcessEnv {
+  const key = Object.keys(process.env).find((k) => k.toLowerCase() === 'path') ?? 'PATH';
+  return { ...process.env, [key]: [process.env[key], toolsDir()].filter(Boolean).join(path.delimiter), PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' };
+}
 
 /** Arguments every yt-dlp call gets. */
 export function baseArgs(s: Settings): string[] {
@@ -37,10 +45,12 @@ function versionOf(exe: string, args: string[]): Promise<{ ok: boolean; version?
 }
 
 export async function checkTools(s: Settings): Promise<ToolStatus> {
-  const [y, f] = await Promise.all([versionOf(s.ytdlpPath, ['--version']), versionOf(s.ffmpegPath, ['-version'])]);
+  const denoPath = findTool('deno.exe') ?? '';
+  const [y, f, d] = await Promise.all([versionOf(s.ytdlpPath, ['--version']), versionOf(s.ffmpegPath, ['-version']), versionOf(denoPath, ['--version'])]);
+  if (d.version) d.version = d.version.replace(/^deno\s+/, '').split(' ')[0];
   if (f.version) f.version = f.version.replace(/^ffmpeg version\s+/, '').split(' ')[0].replace(/-(full_build|essentials).*$/, '');
-  const status = { ytdlp: { ...y, path: s.ytdlpPath }, ffmpeg: { ...f, path: s.ffmpegPath } };
-  logger.info('tools', `yt-dlp: ${y.ok ? y.version : 'ERRO ' + y.error} | ffmpeg: ${f.ok ? f.version : 'ERRO ' + f.error}`);
+  const status = { ytdlp: { ...y, path: s.ytdlpPath }, ffmpeg: { ...f, path: s.ffmpegPath }, deno: { ...d, path: denoPath } };
+  logger.info('tools', `yt-dlp: ${y.ok ? y.version : 'ERRO ' + y.error} | ffmpeg: ${f.ok ? f.version : 'ERRO ' + f.error} | deno: ${d.ok ? d.version : 'não encontrado'}`);
   return status;
 }
 
@@ -56,29 +66,37 @@ export function updateYtdlp(s: Settings): Promise<{ ok: boolean; output: string 
 
 // ---------------------------------------------------------------- friendly errors
 
+/** Failures that usually go away on their own, so the download is tried again automatically. */
+export const NETWORK_ERROR = /getaddrinfo|Failed to resolve|Unable to download webpage(?!.*HTTP Error 4)|timed out|Connection (reset|aborted|refused)|RemoteDisconnected|IncompleteRead|network is unreachable|No connection|HTTP Error 5\d\d/i;
+
 const ERRORS: [RegExp, string][] = [
   [/Unsupported URL|is not a valid URL|No suitable extractor/i, 'Este link não é suportado. Verifique se ele aponta para um vídeo.'],
   [/Private video|This video is private/i, 'Este vídeo é privado.'],
   [/confirm your age|age.?restricted|inappropriate for some users/i, 'Este vídeo tem restrição de idade. Ative "Usar cookies do navegador" em Configurações › Avançado (com a conta logada no navegador).'],
   [/confirm (your|you.re) not a bot|Sign in to confirm/i, 'O site pediu login para confirmar que você não é um robô. Em Configurações › Avançado, ative "Usar cookies do navegador".'],
   [/members-only|Join this channel/i, 'Conteúdo exclusivo para membros do canal.'],
+  [/not available in your country|not made this video available in your|geo.?restrict|blocked it in your country/i, 'Este vídeo não está disponível na sua região.'],
   [/Video unavailable|This video is not available|has been removed|does not exist|HTTP Error 404/i, 'Vídeo indisponível ou removido.'],
-  [/not available in your country|geo.?restrict/i, 'Este vídeo não está disponível na sua região.'],
   [/Requested format is not available/i, 'A qualidade escolhida não está mais disponível. Analise o link novamente.'],
   [/HTTP Error 403|Forbidden/i, 'O servidor recusou o download (erro 403). Tente novamente ou atualize o yt-dlp em Diagnóstico.'],
   [/HTTP Error 429|Too Many Requests/i, 'Muitas requisições ao site. Aguarde alguns minutos e tente de novo.'],
-  [/getaddrinfo|Failed to resolve|Unable to download webpage|timed out|Connection reset|network is unreachable|No connection/i, 'Falha de conexão. Verifique sua internet.'],
+  [NETWORK_ERROR, 'Falha de conexão. Verifique sua internet.'],
   [/ffmpeg (is )?not (found|installed)|ffprobe.*not found|Postprocessing.*ffmpeg/i, 'O FFmpeg não foi encontrado. Confira o caminho em Configurações.'],
   [/No space left|disk full|Errno 28/i, 'Sem espaço em disco.'],
   [/Permission denied|Errno 13|Access is denied/i, 'Sem permissão para gravar na pasta de destino. Escolha outra pasta.'],
+  [/Failed to decrypt with DPAPI|app.?bound encryption/i, 'O Windows não deixou ler os cookies deste navegador (proteção do Chrome, Edge e similares). Use o Firefox em Configurações › Avançado.'],
   [/could not (copy|find) .*cookie|cookies database|Could not copy Chrome cookie/i, 'Não foi possível ler os cookies do navegador. Feche o navegador e tente de novo, ou use o Firefox.'],
   [/is live|live event|Premieres in/i, 'Transmissões ao vivo ou estreias ainda não iniciadas não podem ser baixadas aqui.'],
   [/DRM/i, 'Este conteúdo é protegido por DRM e não pode ser baixado.'],
 ];
 
+/** What made yt-dlp stop, without the warnings and the attempts it made on its own. */
+export const fatalLines = (text: string) => text.split(/\r?\n/).filter((l) => !/^\s*WARNING|Retrying \(/i.test(l)).join('\n');
+
 export function friendlyError(text: string): string {
   const errLines = text.split(/\r?\n/).filter((l) => /ERROR/i.test(l)).join('\n') || text;
-  for (const [re, msg] of ERRORS) if (re.test(errLines)) return msg;
+  // yt-dlp sometimes writes "ERROR:" alone and the reason on the next line
+  for (const lines of [errLines, fatalLines(text)]) for (const [re, msg] of ERRORS) if (re.test(lines)) return msg;
   return 'Não foi possível concluir. Veja os detalhes em Diagnóstico.';
 }
 
@@ -216,7 +234,7 @@ export async function analyzeBatch(s: Settings, links: string[], onProgress: (do
   if (run !== batchRun) return { ok: false, error: 'Análise cancelada.' };
 
   const seen = new Set<string>();
-  const entries = results.flatMap((r) => r.entries).filter((e) => !seen.has(e.url) && !!seen.add(e.url));
+  const entries = results.flatMap((r) => r.entries).filter((e) => !seen.has(videoKey(e.url)) && !!seen.add(videoKey(e.url)));
   const failed = results.flatMap((r, i) => (r.error ? [{ url: urls[i], error: r.error }] : []));
   const skipped = results.reduce((n, r) => n + r.skipped, 0);
   logger.info('batch', `${entries.length} itens prontos · ${failed.length} links com erro`);
@@ -278,14 +296,33 @@ const audioCodecName = (ac?: string, ext?: string) => {
   return ac.split('.')[0].toUpperCase();
 };
 
+/**
+ * Subtitles written by people, plus the automatic ones worth offering: YouTube lists a machine translation for
+ * almost every language, so only the original speech and a few languages are kept.
+ */
+export function parseSubtitles(j: any): SubtitleTrack[] {
+  const read = (group: any, auto: boolean): SubtitleTrack[] => Object.entries(group ?? {})
+    .filter(([lang, tracks]) => lang !== 'live_chat' && Array.isArray(tracks) && tracks.length > 0)
+    .map(([lang, tracks]) => ({ lang, name: (tracks as any[])[0]?.name || undefined, auto }));
+  const manual = read(j.subtitles, false);
+  const all = read(j.automatic_captions, true);
+  const original = all.find((t) => t.lang.endsWith('-orig')) ?? all.find((t) => t.lang === j.language);
+  const auto = all.filter((t) => t === original || (/^(pt|pt-BR|en|es)$/.test(t.lang) && !manual.some((x) => x.lang === t.lang) && `${t.lang}-orig` !== original?.lang));
+  return [...manual, ...auto];
+}
+
 export function parseInfo(j: any, url: string): MediaInfo {
   const duration: number | undefined = j.duration ?? undefined;
-  const raw: any[] = (j.formats?.length ? j.formats : [j]).filter(
+  const audioExt = (f: any) => /^(m4a|mp3|opus|ogg|oga|aac|flac|wav|weba)$/.test(f.ext || '');
+  const listed: any[] = (j.formats?.length ? j.formats : [j]).filter(
     (f: any) => f && f.format_id !== undefined && !f.has_drm && f.ext !== 'mhtml' && !/storyboard/i.test(f.format_note || ''),
   );
+  // YouTube lists experimental audio whose codec yt-dlp doesn't know, and most players can't open it
+  const knownAudio = listed.some((f) => f.acodec && f.acodec !== 'none');
+  const raw = listed.filter((f) => !(knownAudio && !f.acodec && !f.vcodec && !f.height && audioExt(f)));
   const sizeOf = (f: any): number | undefined =>
     f.filesize ?? f.filesize_approx ?? (f.tbr && duration ? Math.round((f.tbr * 1000 / 8) * duration) : undefined);
-  const hasVideo = (f: any) => (f.vcodec ? f.vcodec !== 'none' : !!(f.height || f.width) || f.acodec == null);
+  const hasVideo = (f: any) => (f.vcodec ? f.vcodec !== 'none' : !!(f.height || f.width) || (f.acodec == null && !audioExt(f)));
   const hasAudio = (f: any) => (f.acodec ? f.acodec !== 'none' : true);
   const isDrc = (f: any) => /drc/i.test(String(f.format_id)) || /DRC/.test(f.format_note || '');
   const isHttps = (f: any) => !f.protocol || /^https?$/.test(f.protocol);
@@ -305,7 +342,9 @@ export function parseInfo(j: any, url: string): MediaInfo {
   audioOptions.sort((a, b) => (b.abr ?? 0) - (a.abr ?? 0));
   const nonDrcAudios = audios.filter((f) => !isDrc(f));
   const bestBy = (list: any[]) => list.sort((a, b) => (b.abr ?? b.tbr ?? 0) - (a.abr ?? a.tbr ?? 0))[0];
-  const bestM4a = bestBy(nonDrcAudios.filter((f) => f.ext === 'm4a'));
+  const m4a = nonDrcAudios.filter((f) => f.ext === 'm4a');
+  const aac = m4a.filter((f) => /^mp4a/.test(f.acodec || ''));
+  const bestM4a = bestBy(aac.length ? aac : m4a);
   const bestAny = bestBy([...nonDrcAudios]);
 
   // ---- video formats grouped by resolution + fps
@@ -376,17 +415,20 @@ export function parseInfo(j: any, url: string): MediaInfo {
     bestAudioSize: sizeOf(bestM4a ?? bestAny ?? {}),
     bestAudioSizeAny: sizeOf(bestAny ?? {}),
     formatCount: raw.length,
+    subtitles: parseSubtitles(j),
   };
 }
 
 // ---------------------------------------------------------------- auto-detection
 
 /** Places where yt-dlp / FFmpeg usually live on Windows, plus whatever `where` finds on PATH. */
-function candidates(exe: 'yt-dlp.exe' | 'ffmpeg.exe'): string[] {
+type Exe = 'yt-dlp.exe' | 'ffmpeg.exe' | 'deno.exe';
+function candidates(exe: Exe): string[] {
   const env = process.env;
   const list = exe === 'yt-dlp.exe'
     ? ['C:\\yt-dlp\\yt-dlp.exe']
-    : ['C:\\ffmpeg\\bin\\ffmpeg.exe', 'C:\\Program Files\\ffmpeg\\bin\\ffmpeg.exe'];
+    : exe === 'ffmpeg.exe' ? ['C:\\ffmpeg\\bin\\ffmpeg.exe', 'C:\\Program Files\\ffmpeg\\bin\\ffmpeg.exe'] : [];
+  list.unshift(path.join(toolsDir(), exe));
   if (env.LOCALAPPDATA) list.push(path.join(env.LOCALAPPDATA, 'Microsoft', 'WinGet', 'Links', exe));
   if (env.USERPROFILE) list.push(path.join(env.USERPROFILE, 'scoop', 'shims', exe));
   list.push(path.join(env.ProgramData || 'C:\\ProgramData', 'chocolatey', 'bin', exe));
@@ -397,7 +439,7 @@ function candidates(exe: 'yt-dlp.exe' | 'ffmpeg.exe'): string[] {
   return [...new Set(list)];
 }
 
-export function findTool(exe: 'yt-dlp.exe' | 'ffmpeg.exe'): string | undefined {
+export function findTool(exe: Exe): string | undefined {
   return candidates(exe).find((p) => { try { return fs.statSync(p).isFile(); } catch { return false; } });
 }
 

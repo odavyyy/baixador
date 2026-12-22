@@ -1,7 +1,7 @@
 {
   "name": "baixador",
   "productName": "Baixador",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "App simples para Windows que baixa vídeo e áudio com yt-dlp e FFmpeg.",
   "license": "MIT",
   "author": "odavyyy",
@@ -17,6 +17,8 @@
     "build:renderer": "vite build",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test:convert": "node scripts/run-test.mjs tests/convert-engine.ts",
+    "test:unit": "node scripts/run-test.mjs tests/unit.ts",
+    "test:downloads": "node scripts/run-test.mjs tests/downloads.ts",
     "test:updater": "node scripts/run-test.mjs tests/updater.ts",
     "build": "npm run typecheck && npm run build:main && npm run build:renderer",
     "start": "npm run build && electron .",

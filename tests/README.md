@@ -1,5 +1,16 @@
 # Testes
 
+## Rápidos (`npm run test:unit`)
+
+Links, tempos, leitura dos formatos e das legendas, mensagens de erro e o instalador dos programas (com um servidor falso
+em `127.0.0.1`). Não precisam do yt-dlp nem do FFmpeg e rodam no GitHub Actions.
+
+## Downloads (`npm run test:downloads -- [filtro]`)
+
+Usam o **yt-dlp e o FFmpeg instalados**, sem simulações, contra um servidor local com mídias geradas na hora. Nada vem da
+internet. O filtro é uma expressão regular com o nome do cenário (`"legenda|trecho"`), e várias cópias podem rodar ao
+mesmo tempo. `YTDLP_PATH` e `FFMPEG_PATH` trocam os programas; `VERBOSE=1` mostra o registro.
+
 ## Atualizador (`npm run test:updater`)
 
 Cenários **simulados**: um servidor falso em `127.0.0.1` provoca rascunho, pré-lançamento, queda de conexão,

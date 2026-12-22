@@ -14,6 +14,8 @@ pessoais nem provas de conceito.
 
 - A interface roda isolada (`contextIsolation`, `sandbox`, sem Node.js), com política de conteúdo restritiva e
   sem permissão para navegar para outras páginas.
+- O botão **Instalar** só baixa o yt-dlp, o FFmpeg e o Deno das releases oficiais no GitHub, e descarta qualquer arquivo
+  cujo SHA-256 não confira com o publicado pelo projeto.
 - O yt-dlp e o FFmpeg são chamados sem interpretador de comandos. Links são passados depois de `--`.
 - O atualizador só aceita endereços do GitHub (inclusive após redirecionamentos), exige o `SHA256SUMS.txt`,
   não instala versões iguais ou antigas, confere o arquivo de novo antes de executar e pede confirmação.

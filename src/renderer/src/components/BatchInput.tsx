@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Clipboard, Loader2, Sparkles, X } from 'lucide-react';
+import { Clipboard, Loader2, Search, X } from 'lucide-react';
 import { extractUrls, MAX_BATCH_LINKS } from '@shared/links';
 import type { FailedLink } from '@shared/types';
 import { api, useStore } from '../lib/store';
@@ -20,6 +20,8 @@ export function BatchInput() {
       <div className="rounded-2xl border border-line bg-card p-2 transition-colors focus-within:border-accent/60">
         <textarea
           autoFocus
+          data-link-box
+          aria-label="Links, um por linha"
           value={text}
           disabled={analyzing}
           onChange={(e) => setText(e.target.value)}
@@ -43,7 +45,7 @@ export function BatchInput() {
           {analyzing ? (
             <Button size="lg" onClick={() => api.cancelAnalyze()} icon={<Loader2 size={17} className="animate-spin" />}>Cancelar</Button>
           ) : (
-            <Button size="lg" variant="primary" disabled={!urls.length} icon={<Sparkles size={17} />} onClick={() => analyzeList(urls.slice(0, MAX_BATCH_LINKS), text)}>
+            <Button size="lg" variant="primary" disabled={!urls.length} icon={<Search size={17} />} onClick={() => analyzeList(urls.slice(0, MAX_BATCH_LINKS), text)}>
               {urls.length > 1 ? 'Analisar todos' : 'Analisar'}
             </Button>
           )}

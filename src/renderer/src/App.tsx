@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { AlertCircle, CheckCircle2, CircleCheckBig, Clapperboard, Download, History, Home, Info, Settings, Stethoscope, X } from 'lucide-react';
 import { useStore, type Page } from './lib/store';
 import { cx } from './components/ui';
@@ -21,10 +22,66 @@ const NAV_BOTTOM: typeof NAV = [
   { id: 'settings', label: 'Configurações', icon: Settings },
 ];
 
+const ORDER = [...NAV, ...[...NAV_BOTTOM].reverse()].map((n) => n.id);
+
+/** Ctrl+1…7 switch pages, Ctrl+L goes to the link box, and a link pasted anywhere is analyzed. */
+function useShortcuts() {
+  const { go, takeText } = useStore();
+  useEffect(() => {
+    const typing = (t: EventTarget | null) => t instanceof HTMLElement && !!t.closest('input:not([type=checkbox]), textarea, [contenteditable]');
+    const dialog = () => !!document.querySelector('[role=dialog]');
+    const key = (e: KeyboardEvent) => {
+      if (!e.ctrlKey || e.altKey || e.shiftKey || dialog()) return;
+      const page = ORDER[Number(e.key) - 1];
+      if (page) { e.preventDefault(); go(page); }
+      if (e.key.toLowerCase() === 'l') { e.preventDefault(); go('home'); setTimeout(() => document.querySelector<HTMLElement>('[data-link-box]')?.focus(), 50); }
+    };
+    const paste = (e: ClipboardEvent) => {
+      if (typing(e.target) || dialog()) return;
+      if (takeText(e.clipboardData?.getData('text') ?? '')) e.preventDefault();
+    };
+    window.addEventListener('keydown', key);
+    window.addEventListener('paste', paste);
+    return () => { window.removeEventListener('keydown', key); window.removeEventListener('paste', paste); };
+  }, [go, takeText]);
+}
+
+/** A link dragged from the browser can be dropped anywhere in the window. Files are left to the converter. */
+function LinkDrop() {
+  const { takeText } = useStore();
+  const [over, setOver] = useState(false);
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    const isLink = (e: DragEvent) => { const t = e.dataTransfer?.types ?? []; return !t.includes('Files') && (t.includes('text/uri-list') || t.includes('text/plain')); };
+    const move = (e: DragEvent) => {
+      if (!isLink(e)) return;
+      e.preventDefault();
+      setOver(true);
+      clearTimeout(timer);
+      timer = setTimeout(() => setOver(false), 200); // dragover repeats while the pointer is here
+    };
+    const drop = (e: DragEvent) => {
+      if (!isLink(e)) return;
+      e.preventDefault();
+      setOver(false);
+      takeText(e.dataTransfer!.getData('text/uri-list') || e.dataTransfer!.getData('text/plain'));
+    };
+    window.addEventListener('dragover', move);
+    window.addEventListener('drop', drop);
+    return () => { clearTimeout(timer); window.removeEventListener('dragover', move); window.removeEventListener('drop', drop); };
+  }, [takeText]);
+  if (!over) return null;
+  return (
+    <div className="pointer-events-none fixed inset-3 z-50 grid place-items-center rounded-2xl border-2 border-dashed border-accent bg-bg/80">
+      <div className="text-[17px] font-semibold">Solte o link para analisar</div>
+    </div>
+  );
+}
+
 function Logo() {
   return (
     <div className="flex items-center gap-2.5 px-2">
-      <div className="grid h-8 w-8 place-items-center rounded-[9px] bg-gradient-to-br from-accent to-[#b45cff] shadow-[0_6px_18px_-6px_rgb(var(--accent)/.9)]">
+      <div className="grid h-8 w-8 place-items-center rounded-[9px] bg-gradient-to-br from-accent to-[#b45cff]">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M12 4v11" /><path d="m7 11 5 5 5-5" /><path d="M5 20h14" /></svg>
       </div>
       <div className="leading-tight">
@@ -46,6 +103,8 @@ function Sidebar() {
       <button
         key={n.id}
         onClick={() => go(n.id)}
+        aria-current={on ? 'page' : undefined}
+        title={`${n.label} (Ctrl+${ORDER.indexOf(n.id) + 1})`}
         className={cx(
           'focus-ring group relative flex h-10 w-full items-center gap-3 rounded-lg px-3 text-[13.5px] font-medium transition-colors',
           on ? 'bg-elev text-fg' : 'text-muted hover:bg-elev/60 hover:text-fg',
@@ -55,7 +114,7 @@ function Sidebar() {
         <Icon size={17} strokeWidth={on ? 2.2 : 1.9} className={on ? 'text-accent' : ''} />
         <span className="flex-1 text-left">{n.label}</span>
         {n.id === 'converter' && convert.status === 'running' && <span className="text-[11px] font-semibold tabular-nums text-accent">{Math.floor(convert.progress)}%</span>}
-        {n.id === 'downloads' && active > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1.5 text-[11px] font-semibold text-white">{active}</span>}
+        {n.id === 'downloads' && active > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-fill px-1.5 text-[11px] font-semibold text-white">{active}</span>}
         {n.id === 'downloads' && !active && errors > 0 && <span className="h-2 w-2 rounded-full bg-bad" />}
       </button>
     );
@@ -72,7 +131,7 @@ function Sidebar() {
           title="Abrir pasta de downloads"
           className="mt-3 truncate rounded-lg border border-line/60 px-3 py-2 text-left text-[11.5px] text-faint transition-colors hover:text-muted"
         >
-          <div className="text-[10.5px] uppercase tracking-wider">Salvando em</div>
+          <div className="text-[11.5px]">Salvando em</div>
           <div className="truncate text-muted">{settings.downloadDir}</div>
         </button>
       )}
@@ -83,7 +142,7 @@ function Sidebar() {
 function Toasts() {
   const { toasts, dismiss } = useStore();
   return (
-    <div className="pointer-events-none fixed bottom-5 right-5 z-50 flex w-[360px] flex-col gap-2">
+    <div role="status" aria-live="polite" className="pointer-events-none fixed bottom-5 right-5 z-50 flex w-[360px] flex-col gap-2">
       {toasts.map((t) => {
         const Icon = t.kind === 'ok' ? CheckCircle2 : t.kind === 'error' ? AlertCircle : Info;
         return (
@@ -98,7 +157,7 @@ function Toasts() {
                 </button>
               )}
             </div>
-            <button onClick={() => dismiss(t.id)} className="h-6 w-6 shrink-0 rounded text-faint hover:text-fg"><X size={14} className="mx-auto" /></button>
+            <button aria-label="Fechar aviso" onClick={() => dismiss(t.id)} className="h-6 w-6 shrink-0 rounded text-faint hover:text-fg"><X size={14} className="mx-auto" /></button>
           </div>
         );
       })}
@@ -108,6 +167,7 @@ function Toasts() {
 
 export function App() {
   const { page, settings } = useStore();
+  useShortcuts();
   if (!settings) return <div className="h-full bg-bg" />;
   const Page = { converter: ConverterPage, home: HomePage, downloads: DownloadsPage, completed: CompletedPage, history: HistoryPage, settings: SettingsPage, diagnostics: DiagnosticsPage }[page];
   return (
@@ -121,6 +181,7 @@ export function App() {
           </div>
         </div>
       </main>
+      <LinkDrop />
       <Toasts />
     </div>
   );
