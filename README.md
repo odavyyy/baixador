@@ -7,9 +7,9 @@
 **Português** · [English](README.en.md)
 
 <p align="center">
-  <a href="https://github.com/odavyyy/baixador/releases/download/v1.4.0/Baixador-Setup-1.4.0.exe"><img src="docs/botoes/baixar-instalador.svg" alt="Baixar o instalador para Windows (v1.4.0)" width="330"></a>
+  <a href="https://github.com/odavyyy/baixador/releases/download/v1.5.0/Baixador-Setup-1.5.0.exe"><img src="docs/botoes/baixar-instalador.svg" alt="Baixar o instalador para Windows (v1.5.0)" width="330"></a>
   &nbsp;&nbsp;
-  <a href="https://github.com/odavyyy/baixador/releases/download/v1.4.0/Baixador-1.4.0-win-x64.zip"><img src="docs/botoes/baixar-portatil.svg" alt="Baixar a versão portátil (v1.4.0)" width="330"></a>
+  <a href="https://github.com/odavyyy/baixador/releases/download/v1.5.0/Baixador-1.5.0-win-x64.zip"><img src="docs/botoes/baixar-portatil.svg" alt="Baixar a versão portátil (v1.5.0)" width="330"></a>
 </p>
 
 <p align="center">
@@ -200,8 +200,8 @@ winget install DenoLand.Deno
 
 ## Instalação
 
-1. Baixe o `Baixador-Setup-1.4.0.exe` na página de [Releases](../../releases) e execute.
-   Há também a versão portátil, `Baixador-1.4.0-win-x64.zip`: extraia em qualquer pasta e abra o
+1. Baixe o `Baixador-Setup-1.5.0.exe` na página de [Releases](../../releases) e execute.
+   Há também a versão portátil, `Baixador-1.5.0-win-x64.zip`: extraia em qualquer pasta e abra o
    `Baixador.exe`.
 2. Abra o **Baixador**. Na primeira vez, ele procura o yt-dlp e o FFmpeg (veja abaixo). Se não
    encontrar, a tela inicial avisa, e você pode indicar os caminhos em **Configurações → Programas**.
@@ -338,7 +338,7 @@ arquivos JSON em `%APPDATA%\Baixador`. As capas ficam na pasta `thumbs`, e os lo
 
 Testes feitos no Windows 11 Pro x64, com yt-dlp 2026.10.26, FFmpeg de novembro de 2026 e uma RTX 5060 Ti.
 
-**Versão 1.5.0** (ainda não publicada), com o yt-dlp 2026.12.06:
+**Versão 1.5.0**, com o yt-dlp 2026.12.06:
 - Motor de downloads: 23 cenários com o yt-dlp e o FFmpeg reais e um servidor local (pausar durante o áudio, cancelar
   pausado, baixando e na conversão, fechar na conversão e reabrir, fila, títulos iguais, nomes ocupados, títulos longos,
   legendas, trechos, queda de conexão, limite de velocidade e um download iniciado na 1.4.0).
@@ -348,8 +348,9 @@ Testes feitos no Windows 11 Pro x64, com yt-dlp 2026.10.26, FFmpeg de novembro d
 - Instalador dos programas: testado com um servidor local (instalação, hash errado, desvio de endereço e cancelamento).
   Os endereços e os arquivos de verificação oficiais foram conferidos, mas a instalação completa pelo GitHub não.
 - Conversor: todos os cenários refeitos, com mídias sintéticas, depois de uma correção no cancelamento.
+- Atualização em um clique da versão portátil 1.4.0 para a 1.5.0, com os arquivos da release em um servidor local.
 - Não testado nesta versão: downloads reais de sites (foram analisados, não baixados), o aviso ao fechar com algo em
-  andamento e a atualização da 1.4.0 para a 1.5.0.
+  andamento e o instalador `.exe` (instalação nova e atualização).
 
 **Atualização em um clique (1.4.0):**
 - Testes do atualizador: 42 de 42 (40 com servidor simulado e 2 com a troca real de pasta).

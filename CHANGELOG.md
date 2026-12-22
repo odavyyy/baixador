@@ -1,6 +1,6 @@
 # Histórico de versões
 
-## 1.5.0 (não publicada)
+## 1.5.0 (22/12/2026)
 
 - Novo: **instalação dos programas em um clique**. Se faltar o yt-dlp, o FFmpeg ou o Deno, o app baixa a versão
   oficial, confere o SHA-256 e configura tudo.

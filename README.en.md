@@ -14,7 +14,7 @@ Portuguese only.** The Portuguese [README](README.md) is the main one and has mo
   MP3 or the original audio. Playlists and albums: pick the items you want.
 - Download queue with progress, pause/resume, cancel, retry and history.
 - **Batch download** (paste up to 100 links at once) and a **preferred download folder**.
-- **From 1.5.0 (not released yet):** one-click install of yt-dlp, FFmpeg and Deno (official builds, SHA-256 checked),
+- **New in 1.5.0:** one-click install of yt-dlp, FFmpeg and Deno (official builds, SHA-256 checked),
   download only a part of a video, subtitles (embedded or `.srt`), pause/resume all, speed limit, automatic retry when
   the connection drops, and drag-and-drop or paste of links anywhere in the window.
 - **Video converter** (below).
